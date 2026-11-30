@@ -1,19 +1,36 @@
 [package]
-name = {{crate_name_quoted}}
+name = "spatie-tags"
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.89"
-authors = [{{author_quoted}}]
-description = {{description_quoted}}
+rust-version = "1.99"
+authors = ["Freek Van der Herten <freek@spatie.be>"]
+description = "Add tags to your models"
 license = "MIT"
-repository = "https://github.com/{{owner}}/{{repository}}"
-documentation = "https://docs.rs/{{crate_name}}"
+repository = "https://github.com/spatie/laravel-tags-rust"
+documentation = "https://github.com/spatie/laravel-tags-rust/tree/main/docs"
 readme = "README.md"
 keywords = ["spatie"]
-categories = ["development-tools"]
-include = ["/src/", "/tests/*.rs", "/build.rs", "/docs/", "/README.md", "/LICENSE.md", "/CHANGELOG.md", "/CONTRIBUTING.md", "/SECURITY.md", "/Cargo.lock"]
+categories = ["database"]
+publish = false
+include = ["/src/", "/tests/", "/build.rs", "/docs/", "/README.md", "/LICENSE.md", "/CHANGELOG.md", "/CONTRIBUTING.md", "/SECURITY.md", "/Cargo.lock"]
 
 [dependencies]
+laravel = { package = "laravel-rust", version = "=0.1.0", default-features = false, features = ["database"] }
+spatie-translatable = { git = "https://github.com/spatie/laravel-translatable-rust", rev = "5333346abe4217f5824d2f7d9a52b90833ca9c8e" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+slug = "0.1"
+thiserror = "2"
+
+[features]
+default = ["sqlite"]
+sqlite = ["laravel/database-sqlite"]
+mysql = ["laravel/database-mysql"]
+postgres = ["laravel/database-postgres"]
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+tempfile = "3"
 
 [lints.rust]
 unsafe_code = "forbid"

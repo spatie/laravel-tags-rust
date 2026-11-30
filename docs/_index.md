@@ -1,6 +1,6 @@
 ---
 title: v1
-slogan: {{description_quoted}}
-githubUrl: https://github.com/{{owner}}/{{repository}}
+slogan: "Add tags to your models"
+githubUrl: https://github.com/spatie/laravel-tags-rust
 branch: main
 ---

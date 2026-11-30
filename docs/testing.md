@@ -1,9 +1,9 @@
 ---
 title: Testing
-weight: 5
+weight: 6
 ---
 
-Run these checks from the package directory:
+Run checks with Rust 1.99 or newer and authenticated access to the private translatable Git dependency:
 
 ```sh
 cargo fmt --all -- --check
@@ -11,26 +11,20 @@ cargo clippy --locked --all-targets --all-features -- -D warnings
 cargo test --locked --all-targets --all-features
 cargo test --locked --doc --all-features
 cargo doc --locked --no-deps --all-features
-cargo package --locked
+cargo package --locked --list --allow-dirty
 ```
 
-Set `RUSTDOCFLAGS` to `-D warnings` when running the documentation commands. In POSIX shells, prefix each command with `RUSTDOCFLAGS='-D warnings'`. In PowerShell, first run `$env:RUSTDOCFLAGS = '-D warnings'`.
+Set `RUSTFLAGS=-D warnings` and `RUSTDOCFLAGS=-D warnings` in CI. The toolchain file pins Rust 1.99.0. The README and all Markdown guides are discovered by build.rs and tested by rustdoc. Hidden `# ` lines prepare a real application and database. The migration snippet compiles without running because the application's migration runner owns execution; integration tests execute that runner.
 
-README.md and all Markdown pages in docs/ participate in rustdoc tests. Setup lines prefixed with `# ` compile and execute but are hidden in rendered rustdoc. Assertions check the examples' results.
+The integration suite uses disposable SQLite databases and the published framework. It exercises JSON/slugs, imported rows and morph identities, durable reloads, ordering, attach/detach, complete and type-scoped sync, invalid-write rollback, and composable any/all/without filters. No production connection or credentials are needed. MySQL and PostgreSQL feature builds do not establish runtime behavior on those engines.
 
-Check the minimum supported Rust version:
+CI retains stable Linux/macOS/Windows checks, an explicit Rust 1.99 job, dependency auditing, and the package-file inventory. A private Git dependency cannot be normalized into a registry package, so archive verification is not a release check for this unpublished crate. Nothing runs `cargo publish`.
 
-```sh
-rustup toolchain install 1.89.0 --profile minimal
-cargo +1.89.0 test --locked --all-targets --all-features
-cargo +1.89.0 test --locked --doc --all-features
-```
-
-Check security advisories:
+To run CI, configure the repository secret `SPATIE_GITHUB_TOKEN` with read access to `spatie/laravel-translatable-rust`. The default repository token cannot read another private repository. Do not put a token in Cargo.toml or Cargo.lock.
 
 ```sh
 cargo install cargo-audit --locked
 cargo audit
 ```
 
-CI runs stable checks on Linux, macOS and Windows, and the MSRV and audit checks on Linux. An audit requires access to the RustSec advisory database.
+An audit needs access to the RustSec advisory database.

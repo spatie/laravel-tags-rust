@@ -1,27 +1,15 @@
-# {{description}}
+# Add tags to your models
 
-[![Latest version on crates.io](https://img.shields.io/crates/v/{{crate_name}}.svg?style=flat-square)](https://crates.io/crates/{{crate_name}})
-[![Tests](https://img.shields.io/github/actions/workflow/status/{{owner}}/{{repository}}/ci.yml?branch=main&style=flat-square)](https://github.com/{{owner}}/{{repository}}/actions/workflows/ci.yml)
-[![License](https://img.shields.io/badge/license-MIT-blue.svg?style=flat-square)](https://github.com/{{owner}}/{{repository}}/blob/main/LICENSE.md)
-[![Total downloads](https://img.shields.io/crates/d/{{crate_name}}.svg?style=flat-square)](https://crates.io/crates/{{crate_name}})
+[![Tests](https://img.shields.io/github/actions/workflow/status/spatie/laravel-tags-rust/ci.yml?branch=main&style=flat-square)](https://github.com/spatie/laravel-tags-rust/actions/workflows/ci.yml)
+[![License](https://img.shields.io/badge/license-MIT-blue.svg?style=flat-square)](https://github.com/spatie/laravel-tags-rust/blob/main/LICENSE.md)
 
-<!--delete-->
----
-Use this template to create a Rust package:
+Store translated tags, generate localized slugs, and assign them to different model types. Filter models by tags and control the display order with real framework queries and transactions.
 
-1. Press the "Use this template" button to create a new repository with this skeleton's contents.
-2. Run `python3 configure.py` (Windows: `py -3 configure.py`) to replace the placeholders and remove the template-only files.
-3. Have fun creating your package.
-
-Requires Python 3.11+ for configuration and [Rust](https://rustup.rs/) 1.89+ for the library. See [SKELETON.md](SKELETON.md) for template maintenance and non-interactive use.
-
----
-<!--/delete-->
-{{description}}
+This repository is private. `publish = false` prevents registry publication.
 
 ## Support us
 
-[<img src="https://spatie.be/github-ad-image/{{repository}}.jpg" alt="Support Spatie's open source work" width="419px" />](https://spatie.be/github-ad-click/{{repository}})
+[<img src="https://spatie.be/github-ad-image/laravel-tags.jpg" alt="Support Spatie's open source work" width="419px" />](https://spatie.be/github-ad-click/laravel-tags)
 
 We invest a lot of resources into creating [best in class open source packages](https://spatie.be/open-source). You can support us by [buying one of our paid products](https://spatie.be/open-source/support-us).
 
@@ -29,28 +17,38 @@ We highly appreciate you sending us a postcard from your hometown, mentioning wh
 
 ## Installation
 
-Requires Rust 1.89 or newer. Once the crate is published:
-
-```sh
-cargo add {{crate_name}}
-```
-
-Before publication, use a path dependency from a neighboring application:
+Requires Rust 1.99+, a C compiler for SQLite, and access to the private translatable dependency. Use a path dependency from a neighboring application:
 
 ```toml
 [dependencies]
-{{crate_name}} = { path = "../{{repository}}" }
+spatie-tags = { path = "../laravel-tags-rust" }
+laravel = { package = "laravel-rust", version = "=0.1.0", default-features = false, features = ["database-sqlite"] }
 ```
 
 ## Usage
 
 ```rust
-use {{crate_import}}::greet;
+# mod support { include!(concat!(env!("CARGO_MANIFEST_DIR"), "/docs/support.rs")); }
+# #[tokio::main]
+# async fn main() -> laravel::Result<()> {
+# let app = support::application();
+# app.scope(async || -> laravel::Result<()> {
+# support::migrate().await?;
+# let post = support::Post::create().title("A post about Rust").await?;
+use spatie_tags::{HasTags, Tags};
 
-assert_eq!(greet("Freek"), "Hello, Freek!");
+let tags = Tags::new("en")?;
+post.taggable().sync_names(&tags, &["rust", "web development"], None).await?;
+
+let attached = post.taggable().tags().get().await?;
+assert_eq!(attached[0].name.0["en"], "rust");
+# Ok(()) }).await
+# }
 ```
 
-See the [usage guide](https://github.com/{{owner}}/{{repository}}/blob/main/docs/usage.md).
+Implement `HasTags` on your framework model and run operations inside a request, command, or `Application::scope`. For a fresh database, call `spatie_tags::migrate(tx)` from a framework migration. Existing `tags` and `taggables` tables need no conversion. Preserve stored morph aliases explicitly on your models.
+
+See [setup](docs/installation-and-setup.md), [tag operations and query filters](docs/usage.md), and [database contracts](docs/database.md).
 
 ## Testing
 
@@ -59,27 +57,27 @@ cargo test --locked --all-targets --all-features
 cargo test --locked --doc --all-features
 ```
 
-See [all quality checks](https://github.com/{{owner}}/{{repository}}/blob/main/docs/testing.md). The README and Markdown guides are tested by rustdoc, including setup on hidden `# ` lines.
+See [all quality checks](https://github.com/spatie/laravel-tags-rust/blob/main/docs/testing.md). The README and Markdown guides are tested by rustdoc, including setup on hidden `# ` lines.
 
 ## Changelog
 
-See [CHANGELOG.md](https://github.com/{{owner}}/{{repository}}/blob/main/CHANGELOG.md).
+See [CHANGELOG.md](https://github.com/spatie/laravel-tags-rust/blob/main/CHANGELOG.md).
 
 ## Contributing
 
-See [CONTRIBUTING.md](https://github.com/{{owner}}/{{repository}}/blob/main/CONTRIBUTING.md) and the [Rust API Guidelines](https://rust-lang.github.io/api-guidelines/).
+See [CONTRIBUTING.md](https://github.com/spatie/laravel-tags-rust/blob/main/CONTRIBUTING.md) and the [Rust API Guidelines](https://rust-lang.github.io/api-guidelines/).
 
 Using an AI coding agent? Load Apollo's [rust-best-practices skill](https://github.com/apollographql/skills/tree/main/skills/rust-best-practices) when writing or reviewing code in this package.
 
 ## Security Vulnerabilities
 
-Report vulnerabilities privately using the instructions in [SECURITY.md](https://github.com/{{owner}}/{{repository}}/blob/main/SECURITY.md).
+Report vulnerabilities privately using the instructions in [SECURITY.md](https://github.com/spatie/laravel-tags-rust/blob/main/SECURITY.md).
 
 ## Credits
 
-- [{{author_name}}](https://github.com/{{author_username}})
-- [All contributors](https://github.com/{{owner}}/{{repository}}/graphs/contributors)
+- [Freek Van der Herten](https://github.com/freekmurze)
+- [All contributors](https://github.com/spatie/laravel-tags-rust/graphs/contributors)
 
 ## License
 
-The MIT License (MIT). See [LICENSE.md](https://github.com/{{owner}}/{{repository}}/blob/main/LICENSE.md).
+The MIT License (MIT). See [LICENSE.md](https://github.com/spatie/laravel-tags-rust/blob/main/LICENSE.md).
