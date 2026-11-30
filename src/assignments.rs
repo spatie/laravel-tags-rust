@@ -54,13 +54,14 @@ impl<'a> Taggable<'a> {
         db::transaction(async |_| {
             let mut resolved = Vec::new();
             for name in names {
-                let tag = tags.find_or_create(name, tag_type).await?;
+                // Nested transaction futures can overflow small caller stacks on Windows.
+                let tag = Box::pin(tags.find_or_create(name, tag_type)).await?;
                 if !resolved.iter().any(|existing: &Tag| existing.id == tag.id) {
                     resolved.push(tag);
                 }
             }
             let ids: Vec<_> = resolved.iter().map(|tag| tag.id).collect();
-            self.sync(&ids).await?;
+            Box::pin(self.sync(&ids)).await?;
             Ok(resolved)
         })
         .await
