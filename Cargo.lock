@@ -3089,6 +3089,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "spatie-laravel-package-tools"
+version = "0.1.0"
+source = "git+https://github.com/spatie/laravel-package-tools-rust?rev=f5a00d0986f79b9270a9269739f67baa942b23e1#f5a00d0986f79b9270a9269739f67baa942b23e1"
+dependencies = [
+ "laravel-rust",
+]
+
+[[package]]
 name = "spatie-laravel-tags"
 version = "0.1.0"
 dependencies = [
@@ -3096,20 +3104,21 @@ dependencies = [
  "serde",
  "serde_json",
  "slug",
- "spatie-translatable",
+ "spatie-laravel-translatable",
  "tempfile",
  "thiserror",
  "tokio",
 ]
 
 [[package]]
-name = "spatie-translatable"
+name = "spatie-laravel-translatable"
 version = "0.1.0"
-source = "git+https://github.com/spatie/laravel-translatable-rust?rev=5333346abe4217f5824d2f7d9a52b90833ca9c8e#5333346abe4217f5824d2f7d9a52b90833ca9c8e"
+source = "git+https://github.com/spatie/laravel-translatable-rust?rev=f08b73a77b4bc330bcea25c2e04c11b29aab2e56#f08b73a77b4bc330bcea25c2e04c11b29aab2e56"
 dependencies = [
  "laravel-rust",
  "serde",
  "serde_json",
+ "spatie-laravel-package-tools",
  "thiserror",
 ]
 

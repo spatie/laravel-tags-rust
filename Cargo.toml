@@ -19,7 +19,7 @@ name = "spatie_tags"
 
 [dependencies]
 laravel = { package = "laravel-rust", version = "=0.1.0", default-features = false, features = ["database"] }
-spatie-translatable = { git = "https://github.com/spatie/laravel-translatable-rust", rev = "5333346abe4217f5824d2f7d9a52b90833ca9c8e" }
+spatie-laravel-translatable = { git = "https://github.com/spatie/laravel-translatable-rust", rev = "f08b73a77b4bc330bcea25c2e04c11b29aab2e56" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 slug = "0.1"
