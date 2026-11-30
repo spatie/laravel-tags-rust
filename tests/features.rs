@@ -3,7 +3,7 @@ use std::sync::{Arc, Mutex};
 
 use laravel::Application;
 use laravel::config::database::ConnectionConfig;
-use laravel::db;
+use laravel::db::{self, sqlx::sqlite::SqliteConnectOptions};
 use laravel::model::model;
 use laravel::testing::InteractsWithDatabase;
 use spatie_tags::{HasTags, Tag, TagQuery, Taggable, Tags};
@@ -25,7 +25,13 @@ fn application() -> Application {
     Application::configure()
         .for_testing(env!("CARGO_MANIFEST_DIR"))
         .with_config(|config, _| {
-            let mut connection = ConnectionConfig::new("sqlite::memory:");
+            // RefreshDatabase round-trips this filename through a URL on Windows too.
+            let filename = concat!(env!("CARGO_MANIFEST_DIR"), "/tags-features").replace('\\', "/");
+            let mut connection = ConnectionConfig::sqlite(
+                SqliteConnectOptions::new()
+                    .filename(filename)
+                    .in_memory(true),
+            );
             connection.max_connections = 1;
             config.database.default = "app".into();
             config.database.add_connection("app", connection);

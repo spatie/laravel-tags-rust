@@ -1,7 +1,7 @@
 //! Custom model and pivot scenarios, using native framework types throughout.
 use laravel::Application;
 use laravel::config::database::ConnectionConfig;
-use laravel::db::{self, Builder, Json};
+use laravel::db::{self, Builder, Json, sqlx::sqlite::SqliteConnectOptions};
 use laravel::model::{
     Changes, Column, Draft, Hooks, MorphKey, MorphToMany, create, join_row, joined, model, morph,
 };
@@ -105,13 +105,18 @@ fn application() -> Application {
         .with_env("TAGS_TABLE", "label_links")
         .with_env("TAGS_MORPH_NAME", "owner")
         .with_config(|config, env| {
-            let mut connection = ConnectionConfig::new("sqlite::memory:");
+            // RefreshDatabase round-trips this filename through a URL on Windows too.
+            let filename =
+                concat!(env!("CARGO_MANIFEST_DIR"), "/tags-custom-models").replace('\\', "/");
+            let mut connection = ConnectionConfig::sqlite(
+                SqliteConnectOptions::new()
+                    .filename(filename)
+                    .in_memory(true),
+            );
             connection.max_connections = 1;
             config.database.default = "tags".into();
-            config.database.add_connection("tags", connection);
-            config
-                .database
-                .add_connection("decoy", ConnectionConfig::new("sqlite::memory:"));
+            config.database.add_connection("tags", connection.clone());
+            config.database.add_connection("decoy", connection);
             let mut tags = Config::from_env(env);
             tags.slugger =
                 |name, locale| format!("{locale}-{}", name.replace(' ', "_").to_lowercase());
