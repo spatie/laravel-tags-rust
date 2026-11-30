@@ -2,9 +2,10 @@ use laravel::db::{self, Builder, Json, col};
 use laravel::model::{Changes, Draft, Hooks, model};
 use laravel::time::Timestamp;
 use serde_json::{Value, json};
-use spatie_translatable::{HasTranslations, Translatable};
+use spatie_translatable::HasTranslations;
 
-use crate::Error;
+use crate::model::{connection, table, validate_locale};
+use crate::{Error, TagModel};
 
 /// A saved tag. Names and slugs are JSON locale maps in the `tags` table.
 ///
@@ -29,26 +30,23 @@ pub struct Tag {
 
 impl Hooks for Tag {
     async fn creating(draft: &mut Draft<Self>) -> laravel::Result<()> {
-        let names = draft.get(Self::name).ok_or(Error::InvalidNames)?;
-        let slugs = slugs(&names.0)?;
-        draft.set(Self::slug, Json(slugs));
-        if draft.get(Self::order_column).is_none_or(Option::is_none) {
-            let maximum = db::table("tags")
-                .max::<i32>("order_column")
-                .await?
-                .unwrap_or(0);
-            let next = maximum.checked_add(1).ok_or(Error::InvalidOrder)?;
-            draft.set(Self::order_column, Some(next));
-        }
-        Ok(())
+        crate::model::creating(draft).await
     }
 
     async fn updating(&mut self, changes: &Changes<Self>) -> laravel::Result<()> {
-        if changes.has(Self::name) {
-            self.slug = Json(slugs(&self.name.0)?);
-        }
-        Ok(())
+        crate::model::updating(self, changes).await
     }
+}
+
+impl TagModel for Tag {
+    fn query() -> Builder<Self> {
+        Self::query()
+    }
+
+    const NAME: laravel::model::Column<Self, Json<Value>> = Self::name;
+    const SLUG: laravel::model::Column<Self, Json<Value>> = Self::slug;
+    const TYPE: laravel::model::Column<Self, Option<String>> = Self::r#type;
+    const ORDER: laravel::model::Column<Self, Option<i32>> = Self::order_column;
 }
 
 impl HasTranslations for Tag {
@@ -74,102 +72,144 @@ impl HasTranslations for Tag {
     }
 }
 
-/// Locale-explicit tag lookups and mutations on the application's default connection.
+/// Locale-explicit tag lookups and mutations on the selected model's connection.
 #[derive(Clone, Debug)]
-pub struct Tags {
+pub struct Tags<T: TagModel = Tag> {
     locale: String,
+    model: std::marker::PhantomData<fn() -> T>,
 }
 
-impl Tags {
+impl Tags<Tag> {
     /// Select a locale. Accepts language tags such as `en`, `nl`, and `pt-BR`.
     pub fn new(locale: impl Into<String>) -> laravel::Result<Self> {
         let locale = locale.into();
         validate_locale(&locale)?;
-        Ok(Self { locale })
+        Ok(Self {
+            locale,
+            model: std::marker::PhantomData,
+        })
     }
 
+    /// Select a custom native tag model, including its key, fields and hooks.
+    pub fn for_model<T: TagModel>(locale: impl Into<String>) -> laravel::Result<Tags<T>> {
+        let locale = locale.into();
+        validate_locale(&locale)?;
+        Ok(Tags {
+            locale,
+            model: std::marker::PhantomData,
+        })
+    }
+}
+
+impl<T: TagModel> Tags<T> {
     /// The locale used for name and slug matching, with no implicit fallback.
     pub fn locale(&self) -> &str {
         &self.locale
     }
 
     /// Query every tag in global display order, breaking ties by ID.
-    pub fn ordered() -> Builder<Tag> {
-        Tag::query().order_by("order_column").order_by("id")
+    pub fn ordered() -> Builder<T> {
+        T::query()
+            .order_by(T::ORDER.name())
+            .order_by(T::META.key.name())
     }
 
     /// Query an exact namespace. `None` selects only untyped tags.
-    pub fn with_type(tag_type: Option<&str>) -> Builder<Tag> {
-        Self::ordered().filter(col("type").eq(tag_type))
+    pub fn with_type(tag_type: Option<&str>) -> Builder<T> {
+        Self::ordered().filter(col(T::TYPE.name()).eq(tag_type))
     }
 
     /// Match a name or slug in this locale and exact namespace.
-    pub fn matching(&self, name: &str, tag_type: Option<&str>) -> Builder<Tag> {
+    pub fn matching(&self, name: &str, tag_type: Option<&str>) -> Builder<T> {
         Self::with_type(tag_type).filter(self.name_condition(name))
     }
 
     /// Find a name or slug without creating rows. Duplicate imported matches use the first order/ID.
-    pub async fn find(&self, name: &str, tag_type: Option<&str>) -> laravel::Result<Option<Tag>> {
+    pub async fn find(&self, name: &str, tag_type: Option<&str>) -> laravel::Result<Option<T>> {
         self.matching(name, tag_type).first().await
+    }
+
+    /// Query many names/slugs in a single lookup. Empty input matches nothing.
+    pub fn matching_many(&self, names: &[&str], tag_type: Option<&str>) -> Builder<T> {
+        Self::with_type(tag_type)
+            .filter(db::any(names.iter().map(|name| self.name_condition(name))))
+    }
+
+    /// Resolve a batch with one initial lookup, reusing duplicates and preserving input order.
+    /// A failure rolls back every newly created tag.
+    pub async fn find_many_or_create(
+        &self,
+        names: &[&str],
+        tag_type: Option<&str>,
+    ) -> laravel::Result<Vec<T>> {
+        connection::<T>()?
+            .transaction(async |_| {
+                let mut existing = self.matching_many(names, tag_type).get().await?;
+                let mut resolved = Vec::with_capacity(names.len());
+                for name in names {
+                    let found = existing.iter().find(|tag| {
+                        T::NAME.get(tag).0.get(&self.locale).and_then(Value::as_str) == Some(*name)
+                            || T::SLUG.get(tag).0.get(&self.locale).and_then(Value::as_str)
+                                == Some(*name)
+                    });
+                    let tag = if let Some(tag) = found {
+                        tag.clone()
+                    } else {
+                        let tag = self.create(json!({&self.locale: name}), tag_type).await?;
+                        existing.push(tag.clone());
+                        tag
+                    };
+                    resolved.push(tag);
+                }
+                Ok(resolved)
+            })
+            .await
     }
 
     /// Resolve a name or slug, creating a translated tag if necessary.
     ///
     /// This is transactional but does not enforce uniqueness across concurrent writers:
     /// arbitrary locale maps have no natural database-wide unique key.
-    pub async fn find_or_create(&self, name: &str, tag_type: Option<&str>) -> laravel::Result<Tag> {
-        db::transaction(async |_| {
-            if let Some(tag) = self.find(name, tag_type).await? {
-                return Ok(tag);
-            }
-            self.create(json!({ &self.locale: name }), tag_type).await
-        })
-        .await
-    }
-
-    /// Create a tag with complete locale maps; slugs are generated by the model hook.
-    pub async fn create(&self, names: Value, tag_type: Option<&str>) -> laravel::Result<Tag> {
-        Tag::create()
-            .name(Json(names))
-            .slug(Json(json!({})))
-            .r#type(tag_type.map(str::to_owned))
-            .order_column(None::<i32>)
+    pub async fn find_or_create(&self, name: &str, tag_type: Option<&str>) -> laravel::Result<T> {
+        connection::<T>()?
+            .transaction(async |_| {
+                if let Some(tag) = self.find(name, tag_type).await? {
+                    return Ok(tag);
+                }
+                self.create(json!({ &self.locale: name }), tag_type).await
+            })
             .await
     }
 
+    /// Create a tag with complete locale maps; slugs are generated by the model hook.
+    pub async fn create(&self, names: Value, tag_type: Option<&str>) -> laravel::Result<T> {
+        T::create_tag(names, tag_type).await
+    }
+
     /// Persist a name in this locale, retaining other translations and regenerating slugs.
-    pub async fn rename(&self, tag: &mut Tag, name: &str) -> laravel::Result<()> {
-        let mut draft = tag.clone();
-        let settings = Translatable {
-            locale: self.locale.clone(),
-            ..Default::default()
-        };
-        draft
-            .translations(&settings)
-            .set_translation("name", &self.locale, name)
-            .await?;
-        tag.update().name(draft.name).await?;
-        Ok(())
+    pub async fn rename(&self, tag: &mut T, name: &str) -> laravel::Result<()> {
+        crate::model::rename(tag, &self.locale, name).await
     }
 
     /// Search localized names with the database's case-insensitive LIKE operation.
     /// `%` and `_` in `search` are SQL wildcards. Values are always bound, not interpolated.
-    pub fn containing(&self, search: &str) -> Builder<Tag> {
-        Self::ordered().filter(col(format!("name->{}", self.locale)).like(format!("%{search}%")))
+    pub fn containing(&self, search: &str) -> Builder<T> {
+        Self::ordered()
+            .filter(col(format!("{}->{}", T::NAME.name(), self.locale)).like(format!("%{search}%")))
     }
 
     /// Match names or slugs across namespaces without changing the database.
-    pub fn matching_any_type(&self, name: &str) -> Builder<Tag> {
+    pub fn matching_any_type(&self, name: &str) -> Builder<T> {
         Self::ordered().filter(self.name_condition(name))
     }
 
     /// List distinct non-null namespaces, alphabetically.
     pub async fn types() -> laravel::Result<Vec<String>> {
-        db::table("tags")
-            .filter(col("type").is_not_null())
+        table::<T>(T::META.table)
+            .filter(col(T::TYPE.name()).is_not_null())
             .distinct()
-            .order_by("type")
-            .pluck("type")
+            .order_by(T::TYPE.name())
+            .pluck(T::TYPE.name())
             .await
     }
 
@@ -180,61 +220,31 @@ impl Tags {
         if unique.len() != ids.len() || ids.len() > i32::MAX as usize {
             return Err(Error::InvalidOrder.into());
         }
-        db::transaction(async |_| {
-            if db::table("tags")
-                .filter(col("id").is_in(ids))
-                .count()
-                .await?
-                != ids.len() as u64
-            {
-                return Err(Error::UnknownTag.into());
-            }
-            for (index, id) in ids.iter().enumerate() {
-                db::table("tags")
-                    .filter(col("id").eq(*id))
-                    .update(db::values! { "order_column": (index + 1) as i32 })
-                    .await?;
-            }
-            Ok(())
-        })
-        .await
+        connection::<T>()?
+            .transaction(async |_| {
+                if table::<T>(T::META.table)
+                    .filter(col(T::META.key.name()).is_in(ids))
+                    .count()
+                    .await?
+                    != ids.len() as u64
+                {
+                    return Err(Error::UnknownTag.into());
+                }
+                for (index, id) in ids.iter().enumerate() {
+                    table::<T>(T::META.table)
+                        .filter(col(T::META.key.name()).eq(*id))
+                        .update(db::Values::new().set(T::ORDER.name(), (index + 1) as i32))
+                        .await?;
+                }
+                Ok(())
+            })
+            .await
     }
 
     pub(crate) fn name_condition(&self, name: &str) -> db::Condition {
         db::any([
-            col(format!("name->{}", self.locale)).eq(name),
-            col(format!("slug->{}", self.locale)).eq(name),
+            col(format!("{}->{}", T::NAME.name(), self.locale)).eq(name),
+            col(format!("{}->{}", T::SLUG.name(), self.locale)).eq(name),
         ])
     }
-}
-
-fn validate_locale(locale: &str) -> laravel::Result<()> {
-    if locale.is_empty()
-        || !locale
-            .bytes()
-            .all(|c| c.is_ascii_alphanumeric() || c == b'-' || c == b'_')
-    {
-        return Err(Error::InvalidLocale(locale.into()).into());
-    }
-    Ok(())
-}
-
-fn slugs(names: &Value) -> laravel::Result<Value> {
-    let names = names
-        .as_object()
-        .filter(|names| !names.is_empty())
-        .ok_or(Error::InvalidNames)?;
-    let mut slugs = serde_json::Map::new();
-    for (locale, name) in names {
-        validate_locale(locale)?;
-        let name = name
-            .as_str()
-            .filter(|name| !name.trim().is_empty())
-            .ok_or(Error::InvalidNames)?;
-        slugs.insert(
-            locale.clone(),
-            Value::String(slug::slugify(name.replace('@', " at "))),
-        );
-    }
-    Ok(Value::Object(slugs))
 }

@@ -10,7 +10,7 @@ pub struct Post {
     pub title: String,
 }
 
-impl HasTags for Post {}
+impl HasTags for Post { type Tag = spatie_tags::Tag; }
 
 pub fn application() -> Application {
     Application::configure()

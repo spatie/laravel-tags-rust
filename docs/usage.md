@@ -28,7 +28,7 @@ assert_eq!(tag.slug.0["nl"], "nieuwe-tips");
 # }
 ```
 
-`find` returns `Option<Tag>` and never creates rows. `matching` returns a composable framework builder. `matching_any_type` searches every namespace. `containing` uses case-insensitive SQL LIKE; `%` and `_` remain wildcards. `Tags::types()` lists non-null namespaces.
+`find` returns `Option<Tag>` and never creates rows. `matching` and `matching_many` return composable framework builders. `matching_any_type` searches every namespace. `find_many_or_create(&names, type)` resolves a batch with one initial lookup and preserves input order, including repeats, without creating duplicate tags. `containing` uses case-insensitive SQL LIKE; `%` and `_` remain wildcards. `Tags::<Tag>::types()` lists non-null namespaces.
 
 `Tag` implements the re-exported `spatie_translatable::HasTranslations` trait. Its JSON fields can be read with that package's locale/fallback settings. For direct translation writes, edit a clone and pass the clone's name column to the original model's typed `update()` builder. The update hook regenerates slugs when names change. Bulk updates and raw SQL bypass hooks.
 
@@ -63,16 +63,20 @@ assert_eq!(posts.len(), 1);
 - `sync(ids)` replaces the complete list, including typed tags. Empty input clears it.
 - `sync_with_type(ids, type)` changes only that exact namespace and rejects mismatched IDs.
 - `sync_names(context, names, type)` resolves names or slugs, deduplicates, and replaces the complete list in one transaction. Trim, lowercase or limit AI input in your application before calling it.
+- `attach_names(context, names, type)` resolves names or slugs and keeps existing assignments.
+- `sync_names_with_type(context, names, type)` resolves names or slugs and replaces only that namespace. Empty input clears only that namespace.
+- `detach_names(context, names, type)` detaches matching names or slugs without creating unknown tags.
 - `detach(ids)` and `detach_all()` remove assignments, never tag rows.
-- `has_tag(id)` checks one saved assignment.
-- `tags()` returns ordered `Builder<Tag>` so you can add type filters, counts and pagination.
+- `has_tag(id)` and `has_name(context, name, type)` check saved assignments.
+- `tags()` and `tags_with_type(type)` return ordered native builders for further filters and pagination.
+- `translated(context)` loads ordered models with `name_translated` and `slug_translated` beside the original JSON columns. Missing locales give `None`, without fallback.
 
-Query extensions include `with_any_tags`, `with_all_tags`, `without_tags`, `with_any_tag_names`, `with_all_tag_names`, `without_tag_names`, and `with_any_tag_types`. Name filters run entirely in SQL and do not create missing tags. IDs may span namespaces. Name filters select an exact namespace; use ID filters after `matching_any_type` when needed.
+Query extensions include `with_any_tags`, `with_all_tags`, `without_tags`, `with_any_tag_names`, `with_all_tag_names`, `without_tag_names`, and `with_any_tag_types`. Name filters run entirely in SQL and do not create missing tags. IDs may span namespaces. Name filters select an exact namespace. Use `with_any_tag_names_of_any_type` or `with_all_tag_names_of_any_type` to search across namespaces. The all-of version requires every matching tag, including different namespaces sharing the same name. An unknown required name matches no owners.
 
 Any-of empty input matches nothing. All-of empty input matches everything; without empty input excludes nothing. A missing required name makes an all-of filter match nothing. Filters return ordinary builders and compose with publication status, archived flags, counts and pagination without duplicating model rows.
 
 ## Order and deletion
 
-`Tags::set_order(&ids)` assigns positions starting at one. Duplicate or missing IDs reject the operation. Unlisted tags retain their positions; tied positions use ID order. New tags append after the greatest existing position. Concurrent creators can receive the same position.
+`Tags::<Tag>::set_order(&ids)` assigns positions starting at one. Duplicate or missing IDs reject the operation. Unlisted tags retain their positions; tied positions use ID order. New tags append after the greatest existing position. Concurrent creators can receive the same position.
 
-Deleting a tag cascades its assignments through the foreign key. A polymorphic owner has no corresponding foreign key. When deleting an owner, call `owner.taggable().detach_all().await?` and `owner.delete().await?` within the same `db::transaction`. A bulk owner delete bypasses per-model hooks, so clean up its pivots explicitly.
+Deleting a tag cascades its assignments through the foreign key. Register `spatie_tags::listen::<Owner>(events)` in `with_events` to detach assignments after a native owner deletion. Wrap owner deletion in a transaction if the delete and listener must roll back together. A bulk owner delete bypasses model events, so clean up its pivots explicitly.

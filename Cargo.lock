@@ -3089,7 +3089,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "spatie-tags"
+name = "spatie-laravel-tags"
 version = "0.1.0"
 dependencies = [
  "laravel-rust",
