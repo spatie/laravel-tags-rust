@@ -21,6 +21,8 @@ jobs:
     name: Stable / ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
+    env:
+      RUSTUP_TOOLCHAIN: stable
     strategy:
       fail-fast: false
       matrix:
@@ -77,6 +79,8 @@ jobs:
     name: Security audit
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      RUSTUP_TOOLCHAIN: stable
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
