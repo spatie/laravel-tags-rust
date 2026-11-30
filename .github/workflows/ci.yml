@@ -34,13 +34,14 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
-      - name: Authenticate private dependency reads
+      - name: Configure optional dependency authentication
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.SPATIE_GITHUB_TOKEN }}
         run: |
-          test -n "$GH_TOKEN" || { echo 'Set SPATIE_GITHUB_TOKEN with private package read access'; exit 1; }
-          git config --global credential.https://github.com.helper '!f() { echo username=x-access-token; echo "password=$GH_TOKEN"; }; f'
+          if [ -n "$GH_TOKEN" ]; then
+            git config --global credential.https://github.com.helper '!f() { echo username=x-access-token; echo "password=$GH_TOKEN"; }; f'
+          fi
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --all -- --check
       - run: cargo clippy --locked --all-targets --all-features -- -D warnings
@@ -62,13 +63,14 @@ jobs:
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: 1.99.0
-      - name: Authenticate private dependency reads
+      - name: Configure optional dependency authentication
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.SPATIE_GITHUB_TOKEN }}
         run: |
-          test -n "$GH_TOKEN" || { echo 'Set SPATIE_GITHUB_TOKEN with private package read access'; exit 1; }
-          git config --global credential.https://github.com.helper '!f() { echo username=x-access-token; echo "password=$GH_TOKEN"; }; f'
+          if [ -n "$GH_TOKEN" ]; then
+            git config --global credential.https://github.com.helper '!f() { echo username=x-access-token; echo "password=$GH_TOKEN"; }; f'
+          fi
       - uses: Swatinem/rust-cache@v2
       - run: cargo +1.99.0 test --locked --all-targets --all-features
         env:

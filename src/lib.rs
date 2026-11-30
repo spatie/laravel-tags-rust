@@ -1,9 +1,16 @@
 #![doc = include_str!("../README.md")]
 
 mod assignments;
+mod config;
+/// Native hooks and extension contract for custom tag models.
+pub mod model;
+mod query;
 mod tag;
 
-pub use assignments::{HasTags, TagQuery, Taggable};
+pub use assignments::{HasTags, Taggable, TranslatedTag, listen};
+pub use config::Config;
+pub use model::TagModel;
+pub use query::TagQuery;
 pub use spatie_translatable;
 pub use tag::{Tag, Tags};
 
@@ -21,11 +28,25 @@ pub async fn migrate(tx: &mut laravel::db::AnyTransaction<'_>) -> laravel::Resul
             table.timestamps();
         })
         .await?;
+    migrate_assignments::<Tag>(tx).await
+}
+
+/// Create the configured assignment table for a native custom tag model.
+///
+/// Create the model's own table first, including any application-specific columns.
+pub async fn migrate_assignments<T: TagModel>(
+    tx: &mut laravel::db::AnyTransaction<'_>,
+) -> laravel::Result<()> {
+    let config = Config::current();
     tx.schema()
-        .create("taggables", |table| {
-            table.foreign_id("tag_id").constrained().cascade_on_delete();
-            table.morphs("taggable");
-            table.unique(["tag_id", "taggable_id", "taggable_type"]);
+        .create(&config.table, |table| {
+            table.foreign_id("tag_id");
+            table
+                .foreign(["tag_id"])
+                .references(T::META.table, [T::META.key.name()])
+                .cascade_on_delete();
+            table.morphs(&config.morph_name);
+            table.unique(["tag_id".to_owned(), config.owner_id(), config.owner_type()]);
         })
         .await
 }

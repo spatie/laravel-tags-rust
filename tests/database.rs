@@ -18,7 +18,9 @@ struct Post {
     pub original_content: bool,
 }
 
-impl HasTags for Post {}
+impl HasTags for Post {
+    type Tag = Tag;
+}
 
 fn application(url: &str) -> Application {
     let url = url.to_owned();
@@ -98,7 +100,7 @@ async fn translated_names_generate_slugs_and_survive_reopen() -> laravel::Result
             tag.translations(&settings).get_attribute("name")?,
             json!("Een nieuwe naam")
         );
-        assert_eq!(Tags::types().await?, ["topic"]);
+        assert_eq!(Tags::<Tag>::types().await?, ["topic"]);
         assert_eq!(Tags::new("en")?.containing("RUST").count().await?, 2);
         Ok(())
     })
@@ -329,7 +331,7 @@ async fn model_updates_generate_slugs_and_order_controls_reads() -> laravel::Res
             Tag::find_or_fail(a.id).await?.slug.0,
             json!({"en":"new-name", "de":"grusse"})
         );
-        Tags::set_order(&[c.id, a.id, b.id]).await?;
+        Tags::<Tag>::set_order(&[c.id, a.id, b.id]).await?;
         let post = post("A post", true).await?;
         post.taggable().attach(&[a.id, b.id, c.id]).await?;
         assert_eq!(
@@ -342,13 +344,24 @@ async fn model_updates_generate_slugs_and_order_controls_reads() -> laravel::Res
                 .collect::<Vec<_>>(),
             [c.id, a.id, b.id]
         );
-        assert!(Tags::set_order(&[a.id, 9999]).await.is_err());
-        assert!(Tags::set_order(&[a.id, a.id]).await.is_err());
+        assert!(Tags::<Tag>::set_order(&[a.id, 9999]).await.is_err());
+        assert!(Tags::<Tag>::set_order(&[a.id, a.id]).await.is_err());
         assert_eq!(Tag::find_or_fail(c.id).await?.order_column, Some(1));
         let deleted_id = b.id;
         b.delete().await?;
         assert!(!post.taggable().has_tag(deleted_id).await?);
         assert_eq!(post.taggable().detach_all().await?, 2);
+        let manual = Tag::create()
+            .name(Json(json!({"en":"Manual order"})))
+            .slug(Json(json!({})))
+            .r#type(None::<String>)
+            .order_column(Some(20))
+            .await?;
+        assert_eq!(manual.order_column, Some(20));
+        assert_eq!(
+            tags.find_or_create("Last", None).await?.order_column,
+            Some(21)
+        );
         Ok(())
     })
     .await

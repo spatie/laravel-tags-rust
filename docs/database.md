@@ -13,7 +13,7 @@ New names must be a nonempty JSON object with nonblank string values. Locale key
 
 ## Transactions and errors
 
-Run database operations within a real framework request, command, or `Application::scope`. All operations use its default database connection. The application owns connection configuration. Models on a separate named connection are not supported by the assignment helpers.
+Run database operations within a real framework request, command, or `Application::scope`. Operations follow the selected tag model's native connection metadata, or the scoped default when it has no named connection. Owners, tags and assignments must share that connection. Cross-database tag relations are not supported. The application owns connection configuration.
 
 Assignment writes validate IDs and run in transactions. A failed name sync rolls back newly created tags as well as pivots. A scoped sync cannot detach another namespace or another morph type. Callers may wrap several operations in `db::transaction`; nested operations join the transaction through framework savepoints.
 

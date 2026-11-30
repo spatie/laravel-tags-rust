@@ -1,35 +1,85 @@
 use std::collections::BTreeSet;
+use std::marker::PhantomData;
 
 use laravel::db::{self, Builder, col};
 use laravel::model::Model;
 
-use crate::{Error, Tag, Tags};
+use crate::model::{connection, table};
+use crate::{Config, Error, Tag, TagModel, Tags};
 
-/// A saved model's identity in `taggables`. The type must match the stored morph alias exactly.
+/// A saved model's polymorphic identity. The alias must match the stored value exactly.
 #[derive(Debug, Clone, Copy)]
-pub struct Taggable<'a> {
+pub struct Taggable<'a, T: TagModel = Tag> {
     morph_type: &'a str,
     id: i64,
+    model: PhantomData<fn() -> T>,
 }
 
 impl<'a> Taggable<'a> {
-    /// Use an existing morph alias (for example `App\Models\Post`) and saved numeric key.
+    /// Use an existing morph alias and saved numeric key.
     pub fn new(morph_type: &'a str, id: i64) -> Self {
-        Self { morph_type, id }
+        Self::for_model(morph_type, id)
+    }
+}
+
+impl<'a, T: TagModel> Taggable<'a, T> {
+    /// Select an application's custom native tag model.
+    pub fn for_model(morph_type: &'a str, id: i64) -> Self {
+        Self {
+            morph_type,
+            id,
+            model: PhantomData,
+        }
     }
 
-    /// Query attached tags in global order. Compose further filters before executing.
-    pub fn tags(&self) -> Builder<Tag> {
-        Tags::ordered().filter(col("tags.id").is_in(self.pivot().select(["tag_id"])))
+    /// Query attached tags in global order, with ordinary filters and pagination.
+    pub fn tags(&self) -> Builder<T> {
+        Tags::<T>::ordered().filter(col(T::META.key.name()).is_in(self.pivot().select(["tag_id"])))
+    }
+
+    /// Query attached tags only in the exact namespace, including the untyped namespace.
+    pub fn tags_with_type(&self, tag_type: Option<&str>) -> Builder<T> {
+        self.tags().filter(col(T::TYPE.name()).eq(tag_type))
+    }
+
+    /// Load ordered tags with localized name/slug values, without changing the stored JSON.
+    /// Missing locales produce `None`; this view does not apply translation fallback.
+    pub async fn translated(&self, tags: &Tags<T>) -> laravel::Result<Vec<TranslatedTag<T>>> {
+        Ok(self
+            .tags()
+            .get()
+            .await?
+            .into_iter()
+            .map(|tag| {
+                let name_translated = T::NAME
+                    .get(&tag)
+                    .0
+                    .get(tags.locale())
+                    .and_then(serde_json::Value::as_str)
+                    .map(str::to_owned);
+                let slug_translated = T::SLUG
+                    .get(&tag)
+                    .0
+                    .get(tags.locale())
+                    .and_then(serde_json::Value::as_str)
+                    .map(str::to_owned);
+                TranslatedTag {
+                    tag,
+                    name_translated,
+                    slug_translated,
+                }
+            })
+            .collect())
     }
 
     /// Attach existing IDs without detaching others. Duplicates are harmless.
     pub async fn attach(&self, ids: &[i64]) -> laravel::Result<()> {
-        db::transaction(async |_| {
-            self.validate(ids, None).await?;
-            self.insert(ids).await
-        })
-        .await
+        connection::<T>()?
+            .transaction(async |_| {
+                self.validate(ids, None).await?;
+                self.insert(ids).await
+            })
+            .await
     }
 
     /// Replace all assignments, including typed ones. Empty input clears the list.
@@ -37,34 +87,78 @@ impl<'a> Taggable<'a> {
         self.sync_scope(ids, None).await
     }
 
-    /// Replace assignments only in the exact namespace, preserving every other namespace.
-    /// `None` means the untyped namespace. Mismatched IDs reject the whole change.
+    /// Replace assignments in one exact namespace, preserving the other namespaces.
     pub async fn sync_with_type(&self, ids: &[i64], tag_type: Option<&str>) -> laravel::Result<()> {
         self.sync_scope(ids, Some(tag_type)).await
     }
 
     /// Resolve names/slugs in one namespace and replace the entire list atomically.
-    /// Name resolution is locale-explicit. Repeated inputs reuse the same tag.
     pub async fn sync_names(
         &self,
-        tags: &Tags,
+        tags: &Tags<T>,
         names: &[&str],
         tag_type: Option<&str>,
-    ) -> laravel::Result<Vec<Tag>> {
-        db::transaction(async |_| {
-            let mut resolved = Vec::new();
-            for name in names {
-                // Nested transaction futures can overflow small caller stacks on Windows.
-                let tag = Box::pin(tags.find_or_create(name, tag_type)).await?;
-                if !resolved.iter().any(|existing: &Tag| existing.id == tag.id) {
-                    resolved.push(tag);
+    ) -> laravel::Result<Vec<T>> {
+        self.write_names(tags, names, tag_type, NameWrite::Sync)
+            .await
+    }
+
+    /// Resolve names/slugs and attach them without replacing existing assignments.
+    pub async fn attach_names(
+        &self,
+        tags: &Tags<T>,
+        names: &[&str],
+        tag_type: Option<&str>,
+    ) -> laravel::Result<Vec<T>> {
+        self.write_names(tags, names, tag_type, NameWrite::Attach)
+            .await
+    }
+
+    /// Resolve names/slugs and replace only assignments in this exact namespace.
+    pub async fn sync_names_with_type(
+        &self,
+        tags: &Tags<T>,
+        names: &[&str],
+        tag_type: Option<&str>,
+    ) -> laravel::Result<Vec<T>> {
+        self.write_names(tags, names, tag_type, NameWrite::Scoped)
+            .await
+    }
+
+    async fn write_names(
+        &self,
+        tags: &Tags<T>,
+        names: &[&str],
+        tag_type: Option<&str>,
+        mode: NameWrite,
+    ) -> laravel::Result<Vec<T>> {
+        connection::<T>()?
+            .transaction(async |_| {
+                let mut resolved = Box::pin(tags.find_many_or_create(names, tag_type)).await?;
+                let mut seen = BTreeSet::new();
+                resolved.retain(|tag| seen.insert(*T::META.key.get(tag)));
+                let ids: Vec<_> = resolved.iter().map(|tag| *T::META.key.get(tag)).collect();
+                match mode {
+                    NameWrite::Attach => Box::pin(self.attach(&ids)).await?,
+                    NameWrite::Sync => Box::pin(self.sync(&ids)).await?,
+                    NameWrite::Scoped => Box::pin(self.sync_with_type(&ids, tag_type)).await?,
                 }
-            }
-            let ids: Vec<_> = resolved.iter().map(|tag| tag.id).collect();
-            Box::pin(self.sync(&ids)).await?;
-            Ok(resolved)
-        })
-        .await
+                Ok(resolved)
+            })
+            .await
+    }
+
+    /// Detach matching names/slugs without creating unknown names or deleting tag rows.
+    pub async fn detach_names(
+        &self,
+        tags: &Tags<T>,
+        names: &[&str],
+        tag_type: Option<&str>,
+    ) -> laravel::Result<u64> {
+        let ids = tags
+            .matching_many(names, tag_type)
+            .select_column(T::META.key.name());
+        self.pivot().filter(col("tag_id").is_in(ids)).delete().await
     }
 
     /// Remove only these assignments; never deletes the tag rows.
@@ -72,7 +166,7 @@ impl<'a> Taggable<'a> {
         self.pivot().filter(col("tag_id").is_in(ids)).delete().await
     }
 
-    /// Remove all assignments for this identity, including before deleting a model.
+    /// Remove all assignments for this identity.
     pub async fn detach_all(&self) -> laravel::Result<u64> {
         self.pivot().delete().await
     }
@@ -82,20 +176,38 @@ impl<'a> Taggable<'a> {
         self.pivot().filter(col("tag_id").eq(id)).exists().await
     }
 
+    /// Test an attached localized name or slug in one exact namespace.
+    pub async fn has_name(
+        &self,
+        tags: &Tags<T>,
+        name: &str,
+        tag_type: Option<&str>,
+    ) -> laravel::Result<bool> {
+        self.tags_with_type(tag_type)
+            .filter(tags.name_condition(name))
+            .exists()
+            .await
+    }
+
     fn pivot(&self) -> Builder {
-        db::table("taggables")
-            .filter(col("taggable_type").eq(self.morph_type))
-            .filter(col("taggable_id").eq(self.id))
+        let config = Config::current();
+        table::<T>(&config.table)
+            .filter(col(config.owner_type()).eq(self.morph_type))
+            .filter(col(config.owner_id()).eq(self.id))
     }
 
     async fn validate(&self, ids: &[i64], scope: Option<Option<&str>>) -> laravel::Result<()> {
         let count = ids.iter().collect::<BTreeSet<_>>().len() as u64;
-        let query = db::table("tags").filter(col("id").is_in(ids));
+        let query = table::<T>(T::META.table).filter(col(T::META.key.name()).is_in(ids));
         if query.count().await? != count {
             return Err(Error::UnknownTag.into());
         }
         if let Some(tag_type) = scope
-            && query.filter(col("type").eq(tag_type)).count().await? != count
+            && query
+                .filter(col(T::TYPE.name()).eq(tag_type))
+                .count()
+                .await?
+                != count
         {
             return Err(Error::TypeMismatch.into());
         }
@@ -103,120 +215,77 @@ impl<'a> Taggable<'a> {
     }
 
     async fn insert(&self, ids: &[i64]) -> laravel::Result<()> {
+        let config = Config::current();
         for id in ids.iter().copied().collect::<BTreeSet<_>>() {
-            db::table("taggables")
-                .insert_or_ignore(db::values! {
-                    "tag_id": id,
-                    "taggable_type": self.morph_type,
-                    "taggable_id": self.id,
-                })
-                .await?;
+            let values = db::values! { "tag_id": id }
+                .set(config.owner_type(), self.morph_type)
+                .set(config.owner_id(), self.id);
+            table::<T>(&config.table).insert_or_ignore(values).await?;
         }
         Ok(())
     }
 
     async fn sync_scope(&self, ids: &[i64], scope: Option<Option<&str>>) -> laravel::Result<()> {
-        db::transaction(async |_| {
-            self.validate(ids, scope).await?;
-            let mut obsolete = self.pivot().filter(col("tag_id").is_not_in(ids));
-            if let Some(tag_type) = scope {
-                obsolete = obsolete.filter(
-                    col("tag_id").is_in(
-                        db::table("tags")
-                            .select(["id"])
-                            .filter(col("type").eq(tag_type)),
-                    ),
-                );
-            }
-            obsolete.delete().await?;
-            self.insert(ids).await
-        })
-        .await
+        connection::<T>()?
+            .transaction(async |_| {
+                self.validate(ids, scope).await?;
+                let mut obsolete = self.pivot().filter(col("tag_id").is_not_in(ids));
+                if let Some(tag_type) = scope {
+                    obsolete = obsolete.filter(
+                        col("tag_id").is_in(
+                            table::<T>(T::META.table)
+                                .select([T::META.key.name()])
+                                .filter(col(T::TYPE.name()).eq(tag_type)),
+                        ),
+                    );
+                }
+                obsolete.delete().await?;
+                self.insert(ids).await
+            })
+            .await
     }
 }
 
-/// Opt a framework model with numeric keys into tag identity and query extensions.
+enum NameWrite {
+    Attach,
+    Sync,
+    Scoped,
+}
+
+/// An ordered tag with localized values beside its original JSON columns.
+#[derive(Clone, Debug, serde::Serialize)]
+pub struct TranslatedTag<T> {
+    /// The complete native model.
+    #[serde(flatten)]
+    pub tag: T,
+    /// Name in the requested locale, if present.
+    pub name_translated: Option<String>,
+    /// Slug in the requested locale, if present.
+    pub slug_translated: Option<String>,
+}
+
+/// Opt a native numeric-key model into tag assignment and query extensions.
 ///
-/// Set `#[model(morph = "App\\Models\\Post")]` to keep an existing database's identity.
-/// Tag operations use the default database connection; the model must use that connection too.
+/// Set its morph alias with `#[model(morph = "...")]`. The owner and tag model must use
+/// the same connection. Assignment operations follow the tag model's connection metadata.
 pub trait HasTags: Model<Key = i64> {
-    /// This model's assignment API. Call only after saving the model.
-    fn taggable(&self) -> Taggable<'_> {
-        Taggable::new(Self::META.morph, *Self::META.key.get(self))
+    /// The native tag model used by every assignment and query operation.
+    type Tag: TagModel;
+
+    /// This saved model's assignment API.
+    fn taggable(&self) -> Taggable<'_, Self::Tag> {
+        Taggable::for_model(Self::META.morph, *Self::META.key.get(self))
     }
 }
 
-/// Composable SQL filters on real model queries, scoped to the model's morph alias.
-pub trait TagQuery: Sized {
-    /// Match at least one ID. Empty input matches no models.
-    fn with_any_tags(self, ids: &[i64]) -> Self;
-    /// Match every ID. Empty input leaves the query unchanged.
-    fn with_all_tags(self, ids: &[i64]) -> Self;
-    /// Exclude models with any of these IDs. Empty input leaves the query unchanged.
-    fn without_tags(self, ids: &[i64]) -> Self;
-    /// Match at least one tag in any of these namespaces.
-    fn with_any_tag_types(self, types: &[&str]) -> Self;
-    /// Match any localized name/slug in the exact namespace. Does not create tags.
-    fn with_any_tag_names(self, tags: &Tags, names: &[&str], tag_type: Option<&str>) -> Self;
-    /// Require every name/slug in the namespace. A missing name matches no models.
-    fn with_all_tag_names(self, tags: &Tags, names: &[&str], tag_type: Option<&str>) -> Self;
-    /// Exclude localized names/slugs in the namespace. Unknown names have no effect.
-    fn without_tag_names(self, tags: &Tags, names: &[&str], tag_type: Option<&str>) -> Self;
-}
-
-impl<M: HasTags> TagQuery for Builder<M> {
-    fn with_any_tags(self, ids: &[i64]) -> Self {
-        self.filter(model_key::<M>().is_in(assignments::<M>().filter(col("tag_id").is_in(ids))))
-    }
-
-    fn with_all_tags(mut self, ids: &[i64]) -> Self {
-        for id in ids.iter().collect::<BTreeSet<_>>() {
-            self = self.with_any_tags(&[*id]);
-        }
-        self
-    }
-
-    fn without_tags(self, ids: &[i64]) -> Self {
-        self.filter(model_key::<M>().is_not_in(assignments::<M>().filter(col("tag_id").is_in(ids))))
-    }
-
-    fn with_any_tag_types(self, types: &[&str]) -> Self {
-        let tag_ids = db::table("tags")
-            .select(["id"])
-            .filter(col("type").is_in(types));
-        self.filter(model_key::<M>().is_in(assignments::<M>().filter(col("tag_id").is_in(tag_ids))))
-    }
-
-    fn with_any_tag_names(self, tags: &Tags, names: &[&str], tag_type: Option<&str>) -> Self {
-        self.filter(model_key::<M>().is_in(named_assignments::<M>(tags, names, tag_type)))
-    }
-
-    fn with_all_tag_names(mut self, tags: &Tags, names: &[&str], tag_type: Option<&str>) -> Self {
-        for name in names {
-            self = self.with_any_tag_names(tags, &[*name], tag_type);
-        }
-        self
-    }
-
-    fn without_tag_names(self, tags: &Tags, names: &[&str], tag_type: Option<&str>) -> Self {
-        self.filter(model_key::<M>().is_not_in(named_assignments::<M>(tags, names, tag_type)))
-    }
-}
-
-fn model_key<M: HasTags>() -> db::Expr {
-    col(format!("{}.{}", M::META.table, M::META.key.name()))
-}
-
-fn assignments<M: HasTags>() -> Builder {
-    db::table("taggables")
-        .select(["taggable_id"])
-        .filter(col("taggable_type").eq(M::META.morph))
-}
-
-fn named_assignments<M: HasTags>(tags: &Tags, names: &[&str], tag_type: Option<&str>) -> Builder {
-    let tag_ids = db::table("tags")
-        .select(["id"])
-        .filter(col("type").eq(tag_type))
-        .filter(db::any(names.iter().map(|name| tags.name_condition(name))));
-    assignments::<M>().filter(col("tag_id").is_in(tag_ids))
+/// Register native model-deleted cleanup in an application's `with_events` callback.
+///
+/// Bulk deletes and writes with events suppressed bypass this listener.
+pub fn listen<M: HasTags>(events: &mut laravel::event::Dispatcher) {
+    events.listen(
+        |event: laravel::event::Event<laravel::model::Deleted<M>>| async move {
+            event.model.taggable().detach_all().await?;
+            Ok(())
+        },
+    );
 }
