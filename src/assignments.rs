@@ -157,7 +157,8 @@ impl<'a, T: TagModel> Taggable<'a, T> {
     ) -> laravel::Result<Vec<T>> {
         connection::<T>()?
             .transaction(async |_| {
-                let mut resolved = tags.find_many_or_create(names, tag_type).await?;
+                // Keep nested transaction state off the caller's stack to avoid HTTP handler overflows.
+                let mut resolved = Box::pin(tags.find_many_or_create(names, tag_type)).await?;
                 let mut seen = BTreeSet::new();
                 resolved.retain(|tag| seen.insert(*T::META.key.get(tag)));
                 let ids: Vec<_> = resolved.iter().map(|tag| *T::META.key.get(tag)).collect();

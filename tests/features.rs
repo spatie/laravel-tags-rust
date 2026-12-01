@@ -51,6 +51,33 @@ async fn post(title: &str) -> laravel::Result<Post> {
         .await
 }
 
+#[test]
+fn name_assignment_futures_stay_small_for_nested_http_handlers() {
+    let tags = Tags::new("en").unwrap();
+    let owner = Taggable::new("post", 1);
+    let names = ["rust"];
+    for (operation, size) in [
+        (
+            "sync_names",
+            size_of_val(&owner.sync_names(&tags, &names, None)),
+        ),
+        (
+            "attach_names",
+            size_of_val(&owner.attach_names(&tags, &names, None)),
+        ),
+        (
+            "sync_names_with_type",
+            size_of_val(&owner.sync_names_with_type(&tags, &names, Some("topic"))),
+        ),
+    ] {
+        // Leave layout headroom without allowing large nested transaction futures inline.
+        assert!(
+            size <= 4096,
+            "{operation} future is {size} bytes, exceeding 4096"
+        );
+    }
+}
+
 #[laravel::test(app = application)]
 async fn batch_resolution_reuses_slugs_duplicates_and_one_lookup() -> laravel::Result<()> {
     let tags = Tags::new("en")?;
