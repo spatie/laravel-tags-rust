@@ -21,17 +21,34 @@ impl HasTags for Post {
     type Tag = Tag;
 }
 
+/// Native owner factory used by the tagging scenarios.
+#[laravel::model::factory(Post)]
+pub struct PostFactory;
+
+impl PostFactory {
+    fn definition(_fake: &mut laravel::model::Faker) -> impl laravel::model::IntoCreate<Post> {
+        Post::create()
+            .title("A tagged post")
+            .published(true)
+            .archived(false)
+            .original_content(true)
+    }
+}
+
 fn application() -> Application {
     Application::configure()
         .for_testing(env!("CARGO_MANIFEST_DIR"))
         .with_config(|config, _| {
             // RefreshDatabase round-trips this filename through a URL on Windows too.
             let filename = concat!(env!("CARGO_MANIFEST_DIR"), "/tags-features").replace('\\', "/");
-            let mut connection = ConnectionConfig::sqlite(
-                SqliteConnectOptions::new()
-                    .filename(filename)
-                    .in_memory(true),
-            );
+            let mut connection = match std::env::var("TEST_DATABASE_URL") {
+                Ok(url) => ConnectionConfig::new(url),
+                Err(_) => ConnectionConfig::sqlite(
+                    SqliteConnectOptions::new()
+                        .filename(filename)
+                        .in_memory(true),
+                ),
+            };
             connection.max_connections = 1;
             config.database.default = "app".into();
             config.database.add_connection("app", connection);
@@ -43,12 +60,7 @@ fn application() -> Application {
 }
 
 async fn post(title: &str) -> laravel::Result<Post> {
-    Post::create()
-        .title(title)
-        .published(true)
-        .archived(false)
-        .original_content(true)
-        .await
+    laravel::model::create!(Post::factory() { title: title }).await
 }
 
 #[test]

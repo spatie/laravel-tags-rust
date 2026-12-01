@@ -1,5 +1,5 @@
 use laravel::Application;
-use laravel::config::{Env, database::ConnectionConfig};
+use laravel::config::database::ConnectionConfig;
 use laravel::db;
 use laravel::model::model;
 use spatie_tags::HasTags;
@@ -14,7 +14,7 @@ impl HasTags for Post { type Tag = spatie_tags::Tag; }
 
 pub fn application() -> Application {
     Application::configure()
-        .replace_env(Env::default())
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
         .with_config(|config, _| {
             let mut connection = ConnectionConfig::new("sqlite::memory:");
             connection.max_connections = 1;
