@@ -29,7 +29,7 @@ cargo package --locked --list --allow-dirty
 - Native join-row tests preserve an extra `pinned` option. Nested native creation rolls back the parent when a tag fails validation.
 - MySQL and PostgreSQL feature builds do not establish runtime behavior on those engines.
 
-CI retains stable Linux/macOS/Windows checks, an explicit Rust 1.99 job, dependency auditing, and the package-file inventory. A Git-only dependency cannot be normalized into a registry package, so archive verification is not a release check for this unpublished crate. Nothing runs `cargo publish`.
+CI retains stable Linux/macOS/Windows checks, an explicit Rust 1.99 job, dependency auditing, and the package-file inventory. Version 0.1.0, package-tools 0.1.0 and Translatable 0.1.0 are published on crates.io. Run `cargo package --locked` to verify a registry archive without publishing it.
 
 Public dependency reads need no token. CI uses `SPATIE_GITHUB_TOKEN` only when the secret is configured. Do not put a token in Cargo.toml or Cargo.lock.
 

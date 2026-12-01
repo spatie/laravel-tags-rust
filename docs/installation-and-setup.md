@@ -4,12 +4,12 @@ weight: 3
 ---
 
 - Requires Rust 1.99+ and `laravel-rust =0.1.0`.
-- Cargo fetches public package-tools and Translatable dependencies at the revisions pinned in Cargo.toml.
-- Registry publication is disabled.
+- Cargo fetches package-tools and Translatable 0.1.0 from crates.io.
+- Install version 0.1.0 from crates.io:
 
 ```toml
 [dependencies]
-spatie-laravel-tags = { path = "../laravel-tags-rust" }
+spatie-laravel-tags = "0.1.0"
 laravel = { package = "laravel-rust", version = "=0.1.0", default-features = false, features = ["database-sqlite"] }
 serde = { version = "1", features = ["derive"] }
 ```
