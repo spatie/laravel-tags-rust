@@ -1,4 +1,4 @@
-//! Scenarios ported from TagTest, HasTagsTest and HasTagsScopesTest.
+//! Scenarios ported from `TagTest`, `HasTagsTest` and `HasTagsScopesTest`.
 use std::sync::{Arc, Mutex};
 
 use laravel::Application;

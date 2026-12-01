@@ -4,6 +4,8 @@ All notable changes to `spatie-laravel-tags` will be documented in this file.
 
 ## Unreleased
 
+- Register environment defaults through the optional package-tools `service_provider()`.
+- Enforce pedantic Clippy checks, document public errors and separate tag models from locale operations.
 - Rename the Cargo package to `spatie-laravel-tags`, keeping `spatie_tags` imports.
 - Select custom native tag models, including extra translated fields, keys and named connections.
 - Configure slugging and assignment layouts through typed config and environment defaults.

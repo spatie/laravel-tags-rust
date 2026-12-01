@@ -5,9 +5,13 @@ weight: 5
 
 ## Select a native tag model
 
-Implement `TagModel` on your own `#[model(hooks)]`. Select it through `HasTags::Tag` on each owner and `Tags::for_model::<YourTag>(locale)` for lookups. The package uses that model for creation, assignment validation, queries, order and translations. Native model hooks remain active.
+- Implement `TagModel` on your own `#[model(hooks)]`.
+- Select it through `HasTags::Tag` on each owner and `Tags::for_model::<YourTag>(locale)` for lookups.
+- The package uses that model for creation, assignment validation, queries, order and translations. Native model hooks remain active.
 
-The four typed columns identify the name map, slug map, namespace and order. Additional columns belong to your model. Override `create_tag` to set required extra fields. Delegate the native hooks to the package's slug/order hooks, then add your own behavior as needed.
+- The four typed columns identify the name map, slug map, namespace and order. Additional columns belong to your model.
+- Override `create_tag` to set required extra fields.
+- Delegate native hooks to the package's slug/order hooks, then add your own behavior as needed.
 
 ```rust
 use laravel::db::{Builder, Json};
@@ -87,13 +91,19 @@ assert_eq!(tags.locale(), "en");
 # Ok::<(), laravel::Error>(())
 ```
 
-Create the `labels` table in an application migration, including `description`, then call `spatie_tags::migrate_assignments::<Label>(tx)`. The assignment foreign key references the custom model's table and primary key. Configure its pivot layout with the [typed config section](installation-and-setup.md#configuration).
+- Create the `labels` table in an application migration, including `description`, then call `spatie_tags::migrate_assignments::<Label>(tx)`.
+- The assignment foreign key references the custom model's table and primary key.
+- Configure its pivot layout with the [typed config section](installation-and-setup.md#configuration).
 
-Use `#[model(connection = "tags")]` on both the tag and owner to select a named connection. Migrate that connection with your application's migration runner. A model loaded with a per-query connection override is not a substitute for a consistently configured relation; select the connection on the model types.
+- Use `#[model(connection = "tags")]` on both the tag and owner to select a named connection. Migrate that connection with your application's migration runner.
+- A model loaded with a per-query connection override is not a substitute for a consistently configured relation. Select the connection on the model types.
 
 ## Native join rows and creation with tags
 
-For extra assignment attributes, declare a native `#[join_row]` and a `MorphToMany<YourTag, YourJoinRow>` relation on the owner. Name its morph field in `#[morph_to_many]`. Use `related_join_key = "tag_id"` when the custom tag model's inferred foreign key differs. Its table and morph-field name must match the typed Tags configuration.
+- For extra assignment attributes, declare a native `#[join_row]` and a `MorphToMany<YourTag, YourJoinRow>` relation on the owner.
+- Name its morph field in `#[morph_to_many]`.
+- Use `related_join_key = "tag_id"` when the custom tag model's inferred foreign key differs.
+- Its table and morph-field name must match the typed Tags configuration.
 
 - Set extra fields with native `joined!` values through the relation's `attach` or `sync` methods.
 - Read them through native eager loading or the relation's `joined()` query.

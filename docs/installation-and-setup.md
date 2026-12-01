@@ -3,7 +3,9 @@ title: Installation
 weight: 3
 ---
 
-Requires Rust 1.99+ and `laravel-rust =0.1.0`. Cargo fetches the public Translatable dependency at the revision pinned in Cargo.toml. Registry publication is disabled.
+- Requires Rust 1.99+ and `laravel-rust =0.1.0`.
+- Cargo fetches public package-tools and Translatable dependencies at the revisions pinned in Cargo.toml.
+- Registry publication is disabled.
 
 ```toml
 [dependencies]
@@ -42,29 +44,39 @@ laravel::Application::configure()
     .with_events(|events, _| spatie_tags::listen::<Post>(events));
 ```
 
-Bulk deletes and writes that suppress model events bypass the listener. Clean up their assignments explicitly in the same transaction. No package provider, jobs, commands, storage disks or facade registration is needed.
+Bulk deletes and writes that suppress model events bypass the listener. Clean up their assignments explicitly in the same transaction.
 
 ## Configuration
 
-Defaults work without registration. To change them, install the typed section in `with_config`:
+Default settings work without registration. Add the package-tools provider to read environment settings, then use `with_config` for application overrides:
 
 ```rust
 use spatie_tags::Config;
 
-laravel::Application::configure()
-    .with_config(|config, env| {
-        let mut tags = Config::from_env(env);
-        tags.slugger = |name, _locale| name.to_lowercase().replace(' ', "_");
-        config.set(tags);
-    });
+let app = laravel::Application::configure()
+#   .replace_env(laravel::config::Env::from_iter([("TAGS_TABLE", "labels")]))
+    .with_providers(|providers| {
+        providers.add(spatie_tags::service_provider());
+    })
+    .with_config(|config, _| {
+        config.section_mut::<Config>().slugger =
+            |name, _locale| name.to_lowercase().replace(' ', "_");
+    })
+    .create();
+# let tags = app.config().section::<Config>();
+# assert_eq!(tags.table, "labels");
+# assert_eq!((tags.slugger)("Rust tips", "en"), "rust_tips");
 ```
 
 - `TAGS_TABLE` selects the assignment table, defaulting to `taggables`.
 - `TAGS_MORPH_NAME` selects the owner-column prefix, defaulting to `taggable`.
 - `Config::slugger` receives the name and locale. Its default transliterates to lowercase ASCII.
 - Select model types through `HasTags::Tag` and native typed relations, not environment strings.
-
-Choose the same assignment layout in your migrations and native relations. Changing configuration does not rename existing tables or columns. Keep the application's migration wrapper explicit; package setup does not execute migrations.
+- Application overrides run after provider defaults, regardless of builder call order.
+- If you configure everything manually, use `Config::from_env(env)` in `with_config` without a provider.
+- Choose the same assignment layout in your migrations and native relations.
+- Changing configuration does not rename existing tables or columns.
+- Keep the application's migration wrapper explicit. Registering the provider does not execute migrations.
 
 ## Fresh schema
 

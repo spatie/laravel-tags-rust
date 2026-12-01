@@ -104,7 +104,10 @@ fn application() -> Application {
         .for_testing(env!("CARGO_MANIFEST_DIR"))
         .with_env("TAGS_TABLE", "label_links")
         .with_env("TAGS_MORPH_NAME", "owner")
-        .with_config(|config, env| {
+        .with_providers(|providers| {
+            providers.add(spatie_tags::service_provider());
+        })
+        .with_config(|config, _| {
             // RefreshDatabase round-trips this filename through a URL on Windows too.
             let filename =
                 concat!(env!("CARGO_MANIFEST_DIR"), "/tags-custom-models").replace('\\', "/");
@@ -117,10 +120,8 @@ fn application() -> Application {
             config.database.default = "tags".into();
             config.database.add_connection("tags", connection.clone());
             config.database.add_connection("decoy", connection);
-            let mut tags = Config::from_env(env);
-            tags.slugger =
+            config.section_mut::<Config>().slugger =
                 |name, locale| format!("{locale}-{}", name.replace(' ', "_").to_lowercase());
-            config.set(tags);
         })
         .with_events(|events, _| spatie_tags::listen::<Article>(events))
         .with_migrations(db::migrations!("tests/custom_migrations"))

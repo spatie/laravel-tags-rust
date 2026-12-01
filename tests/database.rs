@@ -7,7 +7,7 @@ use laravel::model::model;
 use laravel::testing::MakesConsoleRequests;
 use serde_json::json;
 use spatie_tags::spatie_translatable::{HasTranslations, Translatable};
-use spatie_tags::{HasTags, Tag, TagQuery, Taggable, Tags};
+use spatie_tags::{Error, HasTags, Tag, TagQuery, Taggable, Tags};
 
 #[model(morph = "App\\Models\\Post")]
 struct Post {
@@ -180,14 +180,20 @@ async fn scoped_sync_is_atomic_and_never_changes_other_types_or_models() -> lara
         );
         assert!(second.taggable().has_tag(b.id).await?);
         assert!(video.has_tag(b.id).await?);
-        assert!(
-            first
-                .taggable()
-                .sync_with_type(&[a.id], Some("topic"))
-                .await
-                .is_err()
-        );
-        assert!(first.taggable().sync(&[b.id, 9999]).await.is_err());
+        let error = first
+            .taggable()
+            .sync_with_type(&[a.id], Some("topic"))
+            .await
+            .unwrap_err();
+        assert!(matches!(
+            error.downcast_ref::<Error>(),
+            Some(Error::TypeMismatch)
+        ));
+        let error = first.taggable().sync(&[b.id, 9999]).await.unwrap_err();
+        assert!(matches!(
+            error.downcast_ref::<Error>(),
+            Some(Error::UnknownTag)
+        ));
         assert!(first.taggable().has_tag(c.id).await?);
         assert!(!first.taggable().has_tag(b.id).await?);
         first.taggable().sync_with_type(&[], None).await?;
@@ -344,8 +350,16 @@ async fn model_updates_generate_slugs_and_order_controls_reads() -> laravel::Res
                 .collect::<Vec<_>>(),
             [c.id, a.id, b.id]
         );
-        assert!(Tags::<Tag>::set_order(&[a.id, 9999]).await.is_err());
-        assert!(Tags::<Tag>::set_order(&[a.id, a.id]).await.is_err());
+        let error = Tags::<Tag>::set_order(&[a.id, 9999]).await.unwrap_err();
+        assert!(matches!(
+            error.downcast_ref::<Error>(),
+            Some(Error::UnknownTag)
+        ));
+        let error = Tags::<Tag>::set_order(&[a.id, a.id]).await.unwrap_err();
+        assert!(matches!(
+            error.downcast_ref::<Error>(),
+            Some(Error::InvalidOrder)
+        ));
         assert_eq!(Tag::find_or_fail(c.id).await?.order_column, Some(1));
         let deleted_id = b.id;
         b.delete().await?;
@@ -369,7 +383,10 @@ async fn model_updates_generate_slugs_and_order_controls_reads() -> laravel::Res
 
 #[tokio::test]
 async fn invalid_names_and_json_path_locales_are_rejected_without_writes() -> laravel::Result<()> {
-    assert!(Tags::new("en->secret").is_err());
+    let error = Tags::new("en->secret").unwrap_err();
+    assert!(
+        matches!(error.downcast_ref::<Error>(), Some(Error::InvalidLocale(locale)) if locale == "en->secret")
+    );
     let app = boot().await;
     app.scope(async || -> laravel::Result<()> {
         let tags = Tags::new("pt-BR")?;

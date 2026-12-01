@@ -28,7 +28,12 @@ assert_eq!(tag.slug.0["nl"], "nieuwe-tips");
 # }
 ```
 
-`find` returns `Option<Tag>` and never creates rows. `matching` and `matching_many` return composable framework builders. `matching_any_type` searches every namespace. `find_many_or_create(&names, type)` resolves a batch with one initial lookup and preserves input order, including repeats, without creating duplicate tags. `containing` uses case-insensitive SQL LIKE; `%` and `_` remain wildcards. `Tags::<Tag>::types()` lists non-null namespaces.
+- `find` returns `Option<Tag>` and never creates rows.
+- `matching` and `matching_many` return composable framework builders.
+- `matching_any_type` searches every namespace.
+- `find_many_or_create(&names, type)` resolves a batch with one initial lookup and preserves input order, including repeats, without creating duplicate tags.
+- `containing` uses case-insensitive SQL LIKE; `%` and `_` remain wildcards.
+- `Tags::<Tag>::types()` lists non-null namespaces.
 
 `Tag` implements the re-exported `spatie_translatable::HasTranslations` trait. Its JSON fields can be read with that package's locale/fallback settings. For direct translation writes, edit a clone and pass the clone's name column to the original model's typed `update()` builder. The update hook regenerates slugs when names change. Bulk updates and raw SQL bypass hooks.
 
@@ -71,9 +76,17 @@ assert_eq!(posts.len(), 1);
 - `tags()` and `tags_with_type(type)` return ordered native builders for further filters and pagination.
 - `translated(context)` loads ordered models with `name_translated` and `slug_translated` beside the original JSON columns. Missing locales give `None`, without fallback.
 
-Query extensions include `with_any_tags`, `with_all_tags`, `without_tags`, `with_any_tag_names`, `with_all_tag_names`, `without_tag_names`, and `with_any_tag_types`. Name filters run entirely in SQL and do not create missing tags. IDs may span namespaces. Name filters select an exact namespace. Use `with_any_tag_names_of_any_type` or `with_all_tag_names_of_any_type` to search across namespaces. The all-of version requires every matching tag, including different namespaces sharing the same name. An unknown required name matches no owners.
+- Filter IDs with `with_any_tags`, `with_all_tags` or `without_tags`. IDs may span namespaces.
+- Filter an exact namespace with `with_any_tag_names`, `with_all_tag_names` or `without_tag_names`.
+- Filter namespaces with `with_any_tag_types`.
+- Search across namespaces with `with_any_tag_names_of_any_type` or `with_all_tag_names_of_any_type`. The all-of version requires every matching tag, including different namespaces sharing the same name.
+- Name filters run entirely in SQL and do not create missing tags. An unknown required name matches no owners.
 
-Any-of empty input matches nothing. All-of empty input matches everything; without empty input excludes nothing. A missing required name makes an all-of filter match nothing. Filters return ordinary builders and compose with publication status, archived flags, counts and pagination without duplicating model rows.
+- Any-of empty input matches nothing.
+- All-of empty input leaves the query unchanged.
+- Without empty input excludes nothing.
+- A missing required name makes an all-of filter match nothing.
+- Filters return ordinary builders and compose with publication status, archived flags, counts and pagination without duplicating model rows.
 
 ## Order and deletion
 

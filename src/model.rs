@@ -1,7 +1,7 @@
 use laravel::db::{self, Json};
-use laravel::model::{Changes, Column, CreateBuilder, Draft, Model, UpdateBuilder};
+use laravel::model::{Changes, Column, CreateBuilder, Draft, Model};
 use serde_json::{Value, json};
-use spatie_translatable::{HasTranslations, Translatable};
+use spatie_translatable::HasTranslations;
 
 use crate::{Config, Error};
 
@@ -24,6 +24,9 @@ pub trait TagModel: Model<Key = i64> + HasTranslations {
     const ORDER: Column<Self, Option<i32>>;
 
     /// Create a tag using native hooks. Override to supply additional required fields.
+    ///
+    /// # Errors
+    /// Returns validation, model hook or database errors when creation fails.
     fn create_tag(
         names: Value,
         tag_type: Option<&str>,
@@ -38,6 +41,10 @@ pub trait TagModel: Model<Key = i64> + HasTranslations {
 }
 
 /// Initialize localized slugs and append order in a custom tag model's `creating` hook.
+///
+/// # Errors
+/// Returns [`Error::InvalidNames`] or [`Error::InvalidLocale`] for invalid names,
+/// [`Error::InvalidOrder`] if the next position overflows, or a database error.
 pub async fn creating<T: TagModel>(draft: &mut Draft<T>) -> laravel::Result<()> {
     let names = draft.get(T::NAME).ok_or(Error::InvalidNames)?;
     draft.set(T::SLUG, Json(slugs(&names.0)?));
@@ -55,31 +62,19 @@ pub async fn creating<T: TagModel>(draft: &mut Draft<T>) -> laravel::Result<()> 
 }
 
 /// Regenerate localized slugs when names change in a custom tag model's `updating` hook.
+///
+/// # Errors
+/// Returns [`Error::InvalidNames`] or [`Error::InvalidLocale`] for invalid names,
+/// or a translation error if the model does not expose its slug column.
+#[expect(
+    clippy::unused_async,
+    reason = "Matches the native model hook for direct delegation"
+)]
 pub async fn updating<T: TagModel>(tag: &mut T, changes: &Changes<T>) -> laravel::Result<()> {
     if changes.has(T::NAME) {
         let slugs = slugs(&T::NAME.get(tag).0)?;
         *tag.translation_attribute_mut(T::SLUG.name())? = slugs;
     }
-    Ok(())
-}
-
-pub(crate) async fn rename<T: TagModel>(
-    tag: &mut T,
-    locale: &str,
-    name: &str,
-) -> laravel::Result<()> {
-    let mut draft = tag.clone();
-    let settings = Translatable {
-        locale: locale.into(),
-        ..Default::default()
-    };
-    draft
-        .translations(&settings)
-        .set_translation(T::NAME.name(), locale, name)
-        .await?;
-    UpdateBuilder::new(tag)
-        .set(T::NAME, T::NAME.get(&draft).clone())
-        .await?;
     Ok(())
 }
 

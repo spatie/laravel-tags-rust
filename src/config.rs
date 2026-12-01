@@ -1,5 +1,17 @@
 use laravel::config::Env;
 
+/// Register environment-based defaults with package-tools.
+///
+/// Add this provider through `Application::configure().with_providers(...)`. Application
+/// configuration runs afterwards and can override the typed [`Config`] section.
+/// Migrations remain explicit; registering this provider never changes the database.
+#[must_use]
+pub fn service_provider() -> impl laravel::foundation::ServiceProvider {
+    spatie_package_tools::Package::new("tags").config(|config, env| {
+        config.set(Config::from_env(env));
+    })
+}
+
 /// Optional typed application configuration. Model types are selected through [`crate::HasTags`].
 #[derive(Clone, Debug)]
 pub struct Config {
@@ -23,6 +35,7 @@ impl Default for Config {
 
 impl Config {
     /// Read `TAGS_TABLE` and `TAGS_MORPH_NAME` in an application's `with_config` callback.
+    #[must_use]
     pub fn from_env(env: &Env) -> Self {
         Self {
             table: env.get("TAGS_TABLE").unwrap_or_else(|| "taggables".into()),

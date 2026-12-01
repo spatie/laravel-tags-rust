@@ -3,7 +3,12 @@
 [![Tests](https://img.shields.io/github/actions/workflow/status/spatie/laravel-tags-rust/ci.yml?branch=main&style=flat-square)](https://github.com/spatie/laravel-tags-rust/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg?style=flat-square)](https://github.com/spatie/laravel-tags-rust/blob/main/LICENSE.md)
 
-Store translated tags, generate localized slugs, and assign them to different model types. Filter models by tags and control the display order with real framework queries and transactions.
+Store translated tags and assign them to your models.
+
+- Generate localized slugs when names change.
+- Attach, detach or sync tags in a transaction.
+- Filter native model queries by tags and namespaces.
+- Select custom tag models and control display order.
 
 `publish = false` prevents registry publication. Install from Git or a local checkout.
 
@@ -46,13 +51,16 @@ assert_eq!(attached[0].name.0["en"], "rust");
 # }
 ```
 
-Implement `HasTags` with `type Tag = spatie_tags::Tag`, or select your own native tag model. Run operations inside a request, command, or `Application::scope`. For a fresh database, call `spatie_tags::migrate(tx)` from a framework migration. Existing `tags` and `taggables` tables need no conversion. Preserve stored morph aliases explicitly on your models.
-
+- Implement `HasTags` with `type Tag = spatie_tags::Tag`, or select your own native tag model.
+- Run operations inside a request, command, or `Application::scope`.
+- For a fresh database, call `spatie_tags::migrate(tx)` from a framework migration. Existing `tags` and `taggables` tables need no conversion.
+- Preserve stored morph aliases explicitly on your models.
 - Attach, detach or sync localized names and slugs, or work directly with saved IDs.
 - Keep namespaces isolated with type-scoped sync and queries.
 - Resolve batches with one lookup, preserving repeated inputs without creating duplicate rows.
 - Choose a custom slugger, native tag model, assignment table, morph prefix and typed join row.
 - Register `listen::<YourModel>(events)` in `with_events` for automatic owner-deletion cleanup.
+- Add `spatie_tags::service_provider()` in `with_providers` to load environment defaults through package-tools. Migrations stay explicit.
 
 See [setup](docs/installation-and-setup.md), [tag operations and query filters](docs/usage.md), [custom models](docs/custom-models.md), and [database contracts](docs/database.md). Imports remain `spatie_tags`.
 
@@ -82,6 +90,7 @@ Report vulnerabilities privately using the instructions in [SECURITY.md](https:/
 ## Credits
 
 - [Freek Van der Herten](https://github.com/freekmurze)
+- [Original package contributors](https://github.com/spatie/laravel-tags/graphs/contributors)
 - [All contributors](https://github.com/spatie/laravel-tags-rust/graphs/contributors)
 
 ## License

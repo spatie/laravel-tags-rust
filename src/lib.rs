@@ -6,17 +6,22 @@ mod config;
 pub mod model;
 mod query;
 mod tag;
+mod tags;
 
 pub use assignments::{HasTags, Taggable, TranslatedTag, listen};
-pub use config::Config;
+pub use config::{Config, service_provider};
 pub use model::TagModel;
 pub use query::TagQuery;
 pub use spatie_translatable;
-pub use tag::{Tag, Tags};
+pub use tag::Tag;
+pub use tags::Tags;
 
 /// Create the `tags` and `taggables` tables inside a framework migration.
 ///
 /// Run only for a fresh database. Existing tables need no conversion.
+///
+/// # Errors
+/// Returns a database error if either table cannot be created, including when it exists.
 pub async fn migrate(tx: &mut laravel::db::AnyTransaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("tags", |table| {
@@ -34,6 +39,9 @@ pub async fn migrate(tx: &mut laravel::db::AnyTransaction<'_>) -> laravel::Resul
 /// Create the configured assignment table for a native custom tag model.
 ///
 /// Create the model's own table first, including any application-specific columns.
+///
+/// # Errors
+/// Returns a database error if the assignment table or its constraints cannot be created.
 pub async fn migrate_assignments<T: TagModel>(
     tx: &mut laravel::db::AnyTransaction<'_>,
 ) -> laravel::Result<()> {
@@ -66,8 +74,8 @@ pub enum Error {
     /// A scoped sync cannot attach a tag of a different type.
     #[error("one or more tags have a different type from the sync scope")]
     TypeMismatch,
-    /// An order is ambiguous when the same tag occurs twice.
-    #[error("tag order contains duplicate IDs or is too long")]
+    /// IDs must be distinct and generated positions must fit in an `i32`.
+    #[error("tag order contains duplicate IDs or exceeds the maximum position")]
     InvalidOrder,
 }
 
