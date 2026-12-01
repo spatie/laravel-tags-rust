@@ -4,17 +4,21 @@ weight: 3
 ---
 
 - Requires Rust 1.99+ and `laravel-rust =0.1.0`.
-- Cargo fetches package-tools and Translatable 0.1.0 from crates.io.
-- Install version 0.1.0 from crates.io:
+- Cargo fetches package-tools and Translatable from crates.io. Translatable 0.1.1 or newer is required.
+- Install version 0.1.1 from crates.io:
 
 ```toml
 [dependencies]
-spatie-laravel-tags = "0.1.0"
+spatie-laravel-tags = "0.1.1"
 laravel = { package = "laravel-rust", version = "=0.1.0", default-features = false, features = ["database-sqlite"] }
 serde = { version = "1", features = ["derive"] }
 ```
 
-SQLite is the default feature. `mysql` and `postgres` enable the framework's other drivers. Use `default-features = false` when selecting another driver. The current translatable dependency also enables SQLite transitively.
+No database driver is enabled by default. The example selects SQLite in the application. You can instead select the package's `database-sqlite`, `database-mysql` or `database-postgres` feature. The existing `sqlite`, `mysql` and `postgres` names remain aliases. Translatable no longer pulls in SQLite transitively.
+
+## Upgrading from 0.1.0
+
+Version 0.1.1 removes the default SQLite driver. Applications that relied on that default must select `database-sqlite` here or in their Laravel dependency. Existing explicit driver selections and custom tag model APIs are unchanged. No database migration or stored-data conversion is needed.
 
 ## Model identity
 

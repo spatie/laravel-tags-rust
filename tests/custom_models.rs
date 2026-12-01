@@ -111,15 +111,18 @@ fn application() -> Application {
             // RefreshDatabase round-trips this filename through a URL on Windows too.
             let filename =
                 concat!(env!("CARGO_MANIFEST_DIR"), "/tags-custom-models").replace('\\', "/");
-            let mut connection = ConnectionConfig::sqlite(
+            let mut decoy = ConnectionConfig::sqlite(
                 SqliteConnectOptions::new()
                     .filename(filename)
                     .in_memory(true),
             );
+            decoy.max_connections = 1;
+            let mut connection = std::env::var("TEST_DATABASE_URL")
+                .map_or_else(|_| decoy.clone(), ConnectionConfig::new);
             connection.max_connections = 1;
             config.database.default = "tags".into();
-            config.database.add_connection("tags", connection.clone());
-            config.database.add_connection("decoy", connection);
+            config.database.add_connection("tags", connection);
+            config.database.add_connection("decoy", decoy);
             config.section_mut::<Config>().slugger =
                 |name, locale| format!("{locale}-{}", name.replace(' ', "_").to_lowercase());
         })

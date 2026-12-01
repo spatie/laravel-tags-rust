@@ -2,7 +2,14 @@
 
 All notable changes to `spatie-laravel-tags` will be documented in this file.
 
-## Unreleased
+## 0.1.1 - 2026-12-01
+
+- Remove default SQLite and require driver-neutral Translatable 0.1.1; applications select their database driver explicitly.
+- Add `database-sqlite`, `database-mysql` and `database-postgres` features, retaining the short feature names as aliases.
+- Exercise native factories, custom tag model connections and hooks on PostgreSQL/MySQL, and check isolated consumer driver graphs.
+- Document backend selection and upgrading without changing stored data or custom-model APIs.
+
+## 0.1.0
 
 - Register environment defaults through the optional package-tools `service_provider()`.
 - Enforce pedantic Clippy checks, document public errors and separate tag models from locale operations.
@@ -13,4 +20,4 @@ All notable changes to `spatie-laravel-tags` will be documented in this file.
 - Add cross-namespace name filters and native owner-deletion cleanup.
 - Real framework tag models, JSON translations, localized slug generation and schema migration.
 - Transactional polymorphic assignment, scoped sync, composable filters and display ordering.
-- Registry publication remains disabled; CI authentication is optional for public Git dependencies.
+- CI authentication is optional for public Git dependencies.

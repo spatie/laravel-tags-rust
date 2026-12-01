@@ -3090,16 +3090,16 @@ dependencies = [
 
 [[package]]
 name = "spatie-laravel-package-tools"
-version = "0.1.0"
+version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a431947584d540352f4476ecd384a1871561e4e60de96586e5574b74f6d98c09"
+checksum = "52bb7fd122bd6bed0345aff461dd5041578be98173a15fee285c0804f6825cb8"
 dependencies = [
  "laravel-rust",
 ]
 
 [[package]]
 name = "spatie-laravel-tags"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "laravel-rust",
  "serde",
@@ -3114,9 +3114,9 @@ dependencies = [
 
 [[package]]
 name = "spatie-laravel-translatable"
-version = "0.1.0"
+version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "de87b0172271bce05a3bfb7934b2081f740f5c83fbd6fb094e05775132f8455b"
+checksum = "43a4b4f16d2dd6a7c1bde3b3ec9f079348d0c42de54adfb90700860d252ea573"
 dependencies = [
  "laravel-rust",
  "serde",

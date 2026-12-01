@@ -51,6 +51,42 @@ jobs:
       - run: cargo test --locked --doc --all-features
       - run: cargo doc --locked --no-deps --all-features
       - run: cargo package --locked --list --allow-dirty
+      - name: Verify registry archive
+        if: runner.os == 'Linux'
+        run: cargo package --locked --allow-dirty --features database-sqlite
+
+  backends:
+    name: Backend / ${{ matrix.backend }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        backend: [mysql, postgres]
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: testing
+          POSTGRES_DB: tags_test
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: testing
+          MYSQL_DATABASE: tags_test
+        ports: ['3306:3306']
+        options: --health-cmd="mysqladmin ping -ptesting" --health-interval=5s --health-retries=20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: sh scripts/check-features
+      - name: Exercise native models, factories and custom connections
+        env:
+          TEST_DATABASE_URL: ${{ matrix.backend == 'postgres' && 'postgres://postgres:testing@127.0.0.1/tags_test' || 'mysql://root:testing@127.0.0.1/tags_test' }}
+        run: cargo test --locked --test features --test custom_models --no-default-features --features database-${{ matrix.backend }}
 
   msrv:
     name: MSRV / 1.99.0

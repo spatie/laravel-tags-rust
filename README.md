@@ -44,6 +44,8 @@ You can install the package with Cargo:
 cargo add spatie-laravel-tags
 ```
 
+Select a database driver in your Laravel dependency or enable `database-sqlite`, `database-mysql` or `database-postgres` here. No driver is enabled by default. See [installation](docs/installation-and-setup.md) when upgrading from 0.1.0.
+
 ## Testing
 
 ```sh
