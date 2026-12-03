@@ -5,7 +5,7 @@ edition = "2024"
 publish = false
 
 [dependencies]
-laravel = { package = "laravel-rust", version = "=0.1.0", default-features = false, features = ["database"] }
+laravel = { package = "laravel-rust", version = ">=0.1.0, <1.0", default-features = false, features = ["database"] }
 spatie-laravel-tags = { path = "../..", default-features = false }
 
 [features]
