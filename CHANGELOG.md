@@ -2,6 +2,11 @@
 
 All notable changes to `spatie-laravel-tags` will be documented in this file.
 
+## 0.1.2 - 2026-12-03
+
+- Allow Laravel Rust and package-tools releases below 1.0 while retaining the existing minimum versions.
+- Add lowest/latest Laravel Rust compatibility checks and refresh the yanked pin-project-lite lockfile dependency.
+
 ## 0.1.1 - 2026-12-01
 
 - Remove default SQLite and require driver-neutral Translatable 0.1.1; applications select their database driver explicitly.

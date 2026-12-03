@@ -1,6 +1,6 @@
 [package]
 name = "spatie-laravel-tags"
-version = "0.1.1"
+version = "0.1.2"
 edition = "2024"
 rust-version = "1.99"
 authors = ["Freek Van der Herten <freek@spatie.be>"]
@@ -17,8 +17,8 @@ include = ["/src/", "/tests/", "/build.rs", "/docs/", "/README.md", "/LICENSE.md
 name = "spatie_tags"
 
 [dependencies]
-laravel = { package = "laravel-rust", version = "=0.1.0", default-features = false, features = ["database"] }
-spatie-laravel-package-tools = "0.1.0"
+laravel = { package = "laravel-rust", version = ">=0.1.0, <1.0", default-features = false, features = ["database"] }
+spatie-laravel-package-tools = ">=0.1.0, <1.0"
 spatie-laravel-translatable = "0.1.1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -35,7 +35,7 @@ mysql = ["database-mysql"]
 postgres = ["database-postgres"]
 
 [dev-dependencies]
-laravel = { package = "laravel-rust", version = "=0.1.0", default-features = false, features = ["database-sqlite"] }
+laravel = { package = "laravel-rust", version = ">=0.1.0, <1.0", default-features = false, features = ["database-sqlite"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 tempfile = "3"
 

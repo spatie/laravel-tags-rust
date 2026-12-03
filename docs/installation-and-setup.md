@@ -3,14 +3,14 @@ title: Installation
 weight: 3
 ---
 
-- Requires Rust 1.99+ and `laravel-rust =0.1.0`.
+- Requires Rust 1.99+ and `laravel-rust >=0.1.0, <1.0`.
 - Cargo fetches package-tools and Translatable from crates.io. Translatable 0.1.1 or newer is required.
-- Install version 0.1.1 from crates.io:
+- Install version 0.1.2 from crates.io:
 
 ```toml
 [dependencies]
-spatie-laravel-tags = "0.1.1"
-laravel = { package = "laravel-rust", version = "=0.1.0", default-features = false, features = ["database-sqlite"] }
+spatie-laravel-tags = "0.1.2"
+laravel = { package = "laravel-rust", version = ">=0.1.0, <1.0", default-features = false, features = ["database-sqlite"] }
 serde = { version = "1", features = ["derive"] }
 ```
 
