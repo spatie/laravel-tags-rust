@@ -127,7 +127,9 @@ fn application() -> Application {
                 |name, locale| format!("{locale}-{}", name.replace(' ', "_").to_lowercase());
         })
         .with_events(|events, _| spatie_tags::listen::<Article>(events))
-        .with_migrations(db::migrations!("tests/custom_migrations"))
+        .with_migrations(laravel_rust_database_macros::migrations!(
+            "tests/custom_migrations"
+        ))
         .refresh_database()
         .create()
 }

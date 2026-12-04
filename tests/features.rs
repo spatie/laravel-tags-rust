@@ -54,7 +54,9 @@ fn application() -> Application {
             config.database.add_connection("app", connection);
         })
         .with_events(|events, _| spatie_tags::listen::<Post>(events))
-        .with_migrations(db::migrations!("tests/migrations"))
+        .with_migrations(laravel_rust_database_macros::migrations!(
+            "tests/migrations"
+        ))
         .refresh_database()
         .create()
 }
