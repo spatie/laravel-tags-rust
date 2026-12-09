@@ -3,18 +3,22 @@ title: Installation
 weight: 3
 ---
 
-- Requires Rust 1.99+ and `laravel-rust >=0.1.0, <1.0`.
-- Cargo fetches package-tools and Translatable from crates.io. Translatable 0.1.1 or newer is required.
-- Install version 0.1.2 from crates.io:
+- Requires Rust 1.99+ and `laravel-rust >=0.3.0, <1.0`.
+- Cargo fetches package-tools 0.1.8 and Translatable 0.1.5 or newer from crates.io.
+- Install version 0.1.4 from crates.io:
 
 ```toml
 [dependencies]
-spatie-laravel-tags = "0.1.2"
-laravel = { package = "laravel-rust", version = ">=0.1.0, <1.0", default-features = false, features = ["database-sqlite"] }
+spatie-laravel-tags = "0.1.4"
+laravel = { package = "laravel-rust", version = ">=0.3.0, <1.0", default-features = false, features = ["database-sqlite"] }
 serde = { version = "1", features = ["derive"] }
 ```
 
 No database driver is enabled by default. The example selects SQLite in the application. You can instead select the package's `database-sqlite`, `database-mysql` or `database-postgres` feature. The existing `sqlite`, `mysql` and `postgres` names remain aliases. Translatable no longer pulls in SQLite transitively.
+
+## Upgrading from 0.1.3
+
+Laravel Rust 0.3 replaces `AnyTransaction` with `Transaction` and `AnyConnection` with `Connection`. Update migration wrappers and programmatic connection options to the native types. The stored schema and tagging API are unchanged.
 
 ## Upgrading from 0.1.0
 
@@ -87,9 +91,9 @@ let app = laravel::Application::configure()
 Add this file to your application's migration directory and register it with `db::migrations!`:
 
 ```rust,no_run
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     spatie_tags::migrate(tx).await
 }
 ```

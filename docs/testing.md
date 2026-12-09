@@ -33,7 +33,7 @@ sh scripts/check-features
 
 CI retains stable Linux/macOS/Windows checks, an explicit Rust 1.99 job, dependency auditing, and archive verification. PostgreSQL 17 and MySQL 8.4 jobs execute feature and custom-model tests.
 
-`scripts/check-features` checks an isolated consumer without this package's dev-dependencies. It rejects unsolicited SQLx drivers in the neutral graph, compiles each concrete backend and its short alias, and verifies that an application's PostgreSQL selection works without enabling a package feature. Laravel 0.1.0 cannot compile its database API with zero drivers, so the neutral case checks dependency selection rather than compilation. Ordinary tests use dev-only SQLite; docs.rs selects SQLite only for documentation builds.
+`scripts/check-features` checks an isolated consumer without this package's dev-dependencies. It rejects unsolicited native database drivers in the neutral graph, compiles each concrete backend and its short alias, and verifies that an application's PostgreSQL selection works without enabling a package feature. Laravel's database API requires a concrete driver for compilation, so the neutral case checks dependency selection rather than compilation. Ordinary tests use dev-only SQLite; docs.rs selects SQLite only for documentation builds.
 
 Public dependency reads need no token. CI uses `SPATIE_GITHUB_TOKEN` only when the secret is configured. Do not put a token in Cargo.toml or Cargo.lock.
 
