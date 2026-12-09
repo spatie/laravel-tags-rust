@@ -22,7 +22,7 @@ pub use tags::Tags;
 ///
 /// # Errors
 /// Returns a database error if either table cannot be created, including when it exists.
-pub async fn migrate(tx: &mut laravel::db::AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut laravel::db::Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("tags", |table| {
             table.id();
@@ -43,7 +43,7 @@ pub async fn migrate(tx: &mut laravel::db::AnyTransaction<'_>) -> laravel::Resul
 /// # Errors
 /// Returns a database error if the assignment table or its constraints cannot be created.
 pub async fn migrate_assignments<T: TagModel>(
-    tx: &mut laravel::db::AnyTransaction<'_>,
+    tx: &mut laravel::db::Transaction<'_>,
 ) -> laravel::Result<()> {
     let config = Config::current();
     tx.schema()

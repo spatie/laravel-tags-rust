@@ -1,7 +1,7 @@
 //! Custom model and pivot scenarios, using native framework types throughout.
 use laravel::Application;
-use laravel::config::database::ConnectionConfig;
-use laravel::db::{self, Builder, Json, sqlx::sqlite::SqliteConnectOptions};
+use laravel::config::database::{ConnectionConfig, SqliteOptions};
+use laravel::db::{self, Builder, Json};
 use laravel::model::{
     Changes, Column, Draft, Hooks, MorphKey, MorphToMany, create, join_row, joined, model, morph,
 };
@@ -111,11 +111,8 @@ fn application() -> Application {
             // RefreshDatabase round-trips this filename through a URL on Windows too.
             let filename =
                 concat!(env!("CARGO_MANIFEST_DIR"), "/tags-custom-models").replace('\\', "/");
-            let mut decoy = ConnectionConfig::sqlite(
-                SqliteConnectOptions::new()
-                    .filename(filename)
-                    .in_memory(true),
-            );
+            let mut decoy =
+                ConnectionConfig::sqlite(SqliteOptions::new().filename(filename).in_memory(true));
             decoy.max_connections = 1;
             let mut connection = std::env::var("TEST_DATABASE_URL")
                 .map_or_else(|_| decoy.clone(), ConnectionConfig::new);
@@ -127,9 +124,7 @@ fn application() -> Application {
                 |name, locale| format!("{locale}-{}", name.replace(' ', "_").to_lowercase());
         })
         .with_events(|events, _| spatie_tags::listen::<Article>(events))
-        .with_migrations(laravel_rust_database_macros::migrations!(
-            "tests/custom_migrations"
-        ))
+        .with_migrations(spatie_package_tools::migrations!("tests/custom_migrations"))
         .refresh_database()
         .create()
 }

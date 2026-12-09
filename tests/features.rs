@@ -2,8 +2,8 @@
 use std::sync::{Arc, Mutex};
 
 use laravel::Application;
-use laravel::config::database::ConnectionConfig;
-use laravel::db::{self, sqlx::sqlite::SqliteConnectOptions};
+use laravel::config::database::{ConnectionConfig, SqliteOptions};
+use laravel::db;
 use laravel::model::model;
 use laravel::testing::InteractsWithDatabase;
 use spatie_tags::{HasTags, Tag, TagQuery, Taggable, Tags};
@@ -44,9 +44,7 @@ fn application() -> Application {
             let mut connection = match std::env::var("TEST_DATABASE_URL") {
                 Ok(url) => ConnectionConfig::new(url),
                 Err(_) => ConnectionConfig::sqlite(
-                    SqliteConnectOptions::new()
-                        .filename(filename)
-                        .in_memory(true),
+                    SqliteOptions::new().filename(filename).in_memory(true),
                 ),
             };
             connection.max_connections = 1;
@@ -54,9 +52,7 @@ fn application() -> Application {
             config.database.add_connection("app", connection);
         })
         .with_events(|events, _| spatie_tags::listen::<Post>(events))
-        .with_migrations(laravel_rust_database_macros::migrations!(
-            "tests/migrations"
-        ))
+        .with_migrations(spatie_package_tools::migrations!("tests/migrations"))
         .refresh_database()
         .create()
 }

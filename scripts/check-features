@@ -4,8 +4,9 @@ cd "$(dirname "$0")/.."
 
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$PWD/target}"
 manifest=tests/consumer/Cargo.toml
+cargo update --manifest-path "$manifest"
 for backend in none database-sqlite database-mysql database-postgres sqlite mysql postgres app-postgres; do
-    set -- --manifest-path "$manifest" --no-default-features
+    set -- --locked --manifest-path "$manifest" --no-default-features
     if [ "$backend" != none ]; then
         set -- "$@" --features "$backend"
         cargo check "$@"
@@ -14,9 +15,14 @@ for backend in none database-sqlite database-mysql database-postgres sqlite mysq
     selected=${backend#database-}
     selected=${selected#app-}
     for driver in sqlite mysql postgres; do
+        case "$driver" in
+            sqlite) crate=rusqlite ;;
+            mysql) crate=mysql_async ;;
+            postgres) crate=tokio-postgres ;;
+        esac
         if [ "$driver" = "$selected" ]; then
-            printf '%s\n' "$tree" | grep -q "^sqlx-$driver "
-        elif printf '%s\n' "$tree" | grep -q "^sqlx-$driver "; then
+            printf '%s\n' "$tree" | grep -q "^$crate "
+        elif printf '%s\n' "$tree" | grep -q "^$crate "; then
             echo "Unexpected $driver driver in $backend consumer" >&2
             exit 1
         fi

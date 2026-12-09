@@ -32,9 +32,7 @@ fn application(url: &str) -> Application {
             config.database.default = "app".into();
             config.database.add_connection("app", connection);
         })
-        .with_migrations(laravel_rust_database_macros::migrations!(
-            "tests/migrations"
-        ))
+        .with_migrations(spatie_package_tools::migrations!("tests/migrations"))
         .create()
 }
 

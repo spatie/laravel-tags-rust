@@ -86,7 +86,7 @@ pub(crate) fn table<T: TagModel>(name: &str) -> db::Builder {
     }
 }
 
-pub(crate) fn connection<T: TagModel>() -> laravel::Result<db::AnyConnection> {
+pub(crate) fn connection<T: TagModel>() -> laravel::Result<db::Connection> {
     match T::META.connection {
         Some(connection) => db::connection(connection),
         None => db::default_connection(),
