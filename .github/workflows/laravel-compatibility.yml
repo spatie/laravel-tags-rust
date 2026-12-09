@@ -38,7 +38,7 @@ jobs:
           if [ "$LARAVEL_VERSION" = latest ]; then
             cargo update -p spatie-laravel-translatable
           else
-            cargo update -p spatie-laravel-translatable --precise 0.1.6
+            cargo update -p spatie-laravel-translatable --precise 0.1.5
           fi
           if [ "$PACKAGE_TOOLS_VERSION" = latest ]; then
             cargo update -p spatie-laravel-package-tools

@@ -5,7 +5,7 @@ All notable changes to `spatie-laravel-tags` will be documented in this file.
 ## 0.1.4
 
 - Support Laravel Rust 0.3's concrete transactions, connections and native drivers.
-- Require package-tools 0.1.8 and Translatable 0.1.6 for Laravel Rust 0.3 integration.
+- Require package-tools 0.1.8 and Translatable 0.1.5 for Laravel Rust 0.3 integration.
 - Refresh locked dependencies and check native backend selection in isolated consumers.
 
 ## 0.1.2 - 2026-12-03

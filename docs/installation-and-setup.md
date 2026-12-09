@@ -4,7 +4,7 @@ weight: 3
 ---
 
 - Requires Rust 1.99+ and `laravel-rust >=0.3.0, <1.0`.
-- Cargo fetches package-tools 0.1.8 and Translatable 0.1.6 or newer from crates.io.
+- Cargo fetches package-tools 0.1.8 and Translatable 0.1.5 or newer from crates.io.
 - Install version 0.1.4 from crates.io:
 
 ```toml
