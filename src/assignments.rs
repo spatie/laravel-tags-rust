@@ -155,22 +155,23 @@ impl<'a, T: TagModel> Taggable<'a, T> {
         tag_type: Option<&str>,
         mode: NameWrite,
     ) -> laravel::Result<Vec<T>> {
-        connection::<T>()?
-            .transaction(async |_| {
-                // Keep nested transaction state off the caller's stack to avoid HTTP handler overflows.
-                let mut resolved = Box::pin(tags.find_many_or_create(names, tag_type)).await?;
-                let mut seen = BTreeSet::new();
-                resolved.retain(|tag| seen.insert(*T::META.key.get(tag)));
-                let ids: Vec<_> = resolved.iter().map(|tag| *T::META.key.get(tag)).collect();
-                // Bound the caller's future size despite nested transaction state.
-                match mode {
-                    NameWrite::Attach => Box::pin(self.attach(&ids)).await?,
-                    NameWrite::Sync => Box::pin(self.sync(&ids)).await?,
-                    NameWrite::Scoped => Box::pin(self.sync_with_type(&ids, tag_type)).await?,
-                }
-                Ok(resolved)
-            })
-            .await
+        let connection = connection::<T>()?;
+        // Laravel 0.4's larger transaction state would otherwise be stored inline in the caller's future.
+        Box::pin(connection.transaction(async |_| {
+            // Keep nested transaction state off the caller's stack to avoid HTTP handler overflows.
+            let mut resolved = Box::pin(tags.find_many_or_create(names, tag_type)).await?;
+            let mut seen = BTreeSet::new();
+            resolved.retain(|tag| seen.insert(*T::META.key.get(tag)));
+            let ids: Vec<_> = resolved.iter().map(|tag| *T::META.key.get(tag)).collect();
+            // Bound the caller's future size despite nested transaction state.
+            match mode {
+                NameWrite::Attach => Box::pin(self.attach(&ids)).await?,
+                NameWrite::Sync => Box::pin(self.sync(&ids)).await?,
+                NameWrite::Scoped => Box::pin(self.sync_with_type(&ids, tag_type)).await?,
+            }
+            Ok(resolved)
+        }))
+        .await
     }
 
     /// Detach matching names/slugs without creating unknown names or deleting tag rows.
