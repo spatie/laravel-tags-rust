@@ -1,6 +1,6 @@
 [package]
 name = "spatie-laravel-tags"
-version = "0.1.4"
+version = "0.1.5"
 edition = "2024"
 rust-version = "1.99"
 authors = ["Freek Van der Herten <freek@spatie.be>"]

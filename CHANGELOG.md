@@ -2,9 +2,10 @@
 
 All notable changes to `spatie-laravel-tags` will be documented in this file.
 
-## Unreleased
+## 0.1.5 - 2026-12-16
 
-- Keep name assignment transactions off the caller's stack on Laravel Rust 0.4, whose transaction state is larger.
+- Keep name assignment transactions off the caller's stack on Laravel Rust 0.4. Thanks to Mohamed Elkmeshi (@MElkmeshi).
+- Test Laravel Rust 0.4 explicitly alongside 0.3 and the latest release.
 
 ## 0.1.4
 
