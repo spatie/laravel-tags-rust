@@ -7,7 +7,7 @@ use laravel::config::Env;
 /// Migrations remain explicit; registering this provider never changes the database.
 #[must_use]
 pub fn service_provider() -> impl laravel::foundation::ServiceProvider {
-    spatie_package_tools::Package::new("tags").config(|config, env| {
+    spatie_package_tools::Package::<Config>::new("tags").config(|config, env| {
         config.set(Config::from_env(env));
     })
 }
