@@ -2,6 +2,11 @@
 
 All notable changes to `spatie-laravel-tags` will be documented in this file.
 
+## 0.1.6 - 2026-12-18
+
+- Require Package Tools 0.1.10 and Translatable 0.1.6 so Laravel Rust 0.4 retains both packages when nested alongside other providers.
+- Identify Tags by its existing `Config` type without changing the public provider function signature.
+
 ## 0.1.5 - 2026-12-16
 
 - Keep name assignment transactions off the caller's stack on Laravel Rust 0.4. Thanks to Mohamed Elkmeshi (@MElkmeshi).
